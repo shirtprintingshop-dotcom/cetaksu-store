@@ -716,16 +716,23 @@ export default function AdminPage() {
 
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
                           <select
-                            value={order.orderStatus}
-                            onChange={(e) =>
-                              handleUpdateOrderStatus(
-                                order.id,
-                                e.target.value as OrderStatusType
-                              )
-                            }
-                            className="cetaksu-select"
-                            style={{ width: "auto", padding: "8px 12px", fontSize: "12px" }}
-                          >
+  value={order.orderStatus}
+  onChange={(e) =>
+    handleUpdateOrderStatus(
+      order.id,
+      e.target.value as OrderStatusType
+    )
+  }
+  className="cetaksu-select"
+  style={{
+    width: "auto",
+    padding: "8px 12px",
+    fontSize: "12px",
+    backgroundColor: order.orderStatus === "Siap" ? "#dcfce7" : undefined,
+    color: order.orderStatus === "Siap" ? "#166534" : undefined,
+    borderColor: order.orderStatus === "Siap" ? "#86efac" : undefined,
+  }}
+>
                             <option value="Baru">Baru</option>
                             <option value="Sedang Diproses">Sedang Diproses</option>
                             <option value="Siap">Siap</option>
