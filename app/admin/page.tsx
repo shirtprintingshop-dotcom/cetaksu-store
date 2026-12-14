@@ -15,7 +15,6 @@ import {
   updateDoc,
   doc,
   query,
-  orderBy,
   onSnapshot,
   serverTimestamp,
 } from "firebase/firestore";
@@ -44,6 +43,7 @@ const DEFAULT_CATEGORIES = [
 type CategoryDoc = {
   id: string;
   name: string;
+  order: number;
 };
 
 type ListingType = "sale" | "catalog_only";
@@ -162,7 +162,7 @@ export default function AdminPage() {
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
 
-  // State Kategori Dinamik (Firestore `categories`)
+  // State Kategori Dinamik Tersusun (Firestore `categories`)
   const [categoryDocs, setCategoryDocs] = useState<CategoryDoc[]>([]);
   const [newCategoryInput, setNewCategoryInput] = useState("");
   const [categoryBusy, setCategoryBusy] = useState(false);
@@ -213,14 +213,20 @@ export default function AdminPage() {
       : DEFAULT_CATEGORIES;
 
   useEffect(() => {
-    const q = query(collection(db, "categories"), orderBy("name", "asc"));
+    const q = query(collection(db, "categories"));
     const unsub = onSnapshot(q, (snap) => {
       const list: CategoryDoc[] = snap.docs
-        .map((d) => ({
-          id: d.id,
-          name: String(d.data().name || "").trim(),
-        }))
-        .filter((c) => c.name.length > 0);
+        .map((d, index) => {
+          const data = d.data();
+          const rawOrder = Number(data.order);
+          return {
+            id: d.id,
+            name: String(data.name || "").trim(),
+            order: Number.isFinite(rawOrder) ? rawOrder : index,
+          };
+        })
+        .filter((c) => c.name.length > 0)
+        .sort((a, b) => a.order - b.order);
       setCategoryDocs(list);
     });
     return () => unsub();
@@ -248,47 +254,120 @@ export default function AdminPage() {
     return () => unsub();
   }, []);
 
+  const handleSeedDefaultCategories = async () => {
+    setCategoryMsg("");
+    setCategoryBusy(true);
+    try {
+      const existingLower = new Set(
+        categoryDocs.map((c) => c.name.trim().toLowerCase())
+      );
+      let nextOrder =
+        categoryDocs.length > 0
+          ? Math.max(...categoryDocs.map((c) => c.order)) + 1
+          : 0;
+
+      for (const baseCat of DEFAULT_CATEGORIES) {
+        if (!existingLower.has(baseCat.toLowerCase())) {
+          await addDoc(collection(db, "categories"), {
+            name: baseCat,
+            order: nextOrder,
+            createdAt: serverTimestamp(),
+          });
+          nextOrder += 1;
+        }
+      }
+
+      setCategoryMsg(
+        "Kategori lalai dimuatkan mengikut urutan. Gunakan butang ↑ dan ↓ untuk susun mana duduk awal atau akhir."
+      );
+    } catch (err) {
+      setCategoryMsg(
+        err instanceof Error
+          ? err.message
+          : "Gagal memuatkan kategori lalai ke Firestore."
+      );
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
+
   const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     setCategoryMsg("");
     const cleanName = newCategoryInput.trim();
     if (!cleanName) return;
 
-    const alreadyExists = availableCategoryNames.some(
-      (c) => c.toLowerCase() === cleanName.toLowerCase()
+    const alreadyInDocs = categoryDocs.some(
+      (c) => c.name.toLowerCase() === cleanName.toLowerCase()
     );
-    if (alreadyExists) {
+    if (alreadyInDocs) {
       setCategoryMsg(`Kategori "${cleanName}" sudah ada dalam senarai.`);
       return;
     }
 
     setCategoryBusy(true);
     try {
+      let nextOrder = 0;
+
       if (categoryDocs.length === 0) {
         for (const baseCat of DEFAULT_CATEGORIES) {
-          await addDoc(collection(db, "categories"), {
-            name: baseCat,
-            createdAt: serverTimestamp(),
-          });
+          if (baseCat.toLowerCase() !== cleanName.toLowerCase()) {
+            await addDoc(collection(db, "categories"), {
+              name: baseCat,
+              order: nextOrder,
+              createdAt: serverTimestamp(),
+            });
+            nextOrder += 1;
+          }
         }
+      } else {
+        nextOrder = Math.max(...categoryDocs.map((c) => c.order)) + 1;
       }
 
-      const isDefault = DEFAULT_CATEGORIES.some(
-        (b) => b.toLowerCase() === cleanName.toLowerCase()
-      );
-      if (!isDefault) {
-        await addDoc(collection(db, "categories"), {
-          name: cleanName,
-          createdAt: serverTimestamp(),
-        });
-      }
+      await addDoc(collection(db, "categories"), {
+        name: cleanName,
+        order: nextOrder,
+        createdAt: serverTimestamp(),
+      });
 
       setCategory(cleanName);
       setNewCategoryInput("");
-      setCategoryMsg(`Kategori "${cleanName}" berjaya ditambah.`);
+      setCategoryMsg(
+        `Kategori "${cleanName}" berjaya ditambah di bahagian akhir.`
+      );
     } catch (err) {
       setCategoryMsg(
         err instanceof Error ? err.message : "Gagal menambah kategori."
+      );
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
+
+  const handleMoveCategory = async (index: number, direction: "up" | "down") => {
+    const swapIndex = direction === "up" ? index - 1 : index + 1;
+    if (swapIndex < 0 || swapIndex >= categoryDocs.length) return;
+
+    setCategoryMsg("");
+    setCategoryBusy(true);
+    try {
+      const reordered = [...categoryDocs];
+      const temp = reordered[index];
+      reordered[index] = reordered[swapIndex];
+      reordered[swapIndex] = temp;
+
+      await Promise.all(
+        reordered.map((item, idx) =>
+          updateDoc(doc(db, "categories", item.id), { order: idx })
+        )
+      );
+
+      setCategoryMsg(
+        `Susunan "${reordered[swapIndex].name}" telah dikemas kini.`
+      );
+    } catch (err) {
+      setCategoryMsg(
+        err instanceof Error ? err.message : "Gagal mengemas kini susunan."
       );
     } finally {
       setCategoryBusy(false);
@@ -300,6 +379,12 @@ export default function AdminPage() {
     setCategoryBusy(true);
     try {
       await deleteDoc(doc(db, "categories", catDoc.id));
+      const remaining = categoryDocs.filter((c) => c.id !== catDoc.id);
+      await Promise.all(
+        remaining.map((item, idx) =>
+          updateDoc(doc(db, "categories", item.id), { order: idx })
+        )
+      );
       setCategoryMsg(`Kategori "${catDoc.name}" telah dibuang.`);
     } catch (err) {
       setCategoryMsg(
@@ -330,22 +415,24 @@ export default function AdminPage() {
   };
 
   const fetchBanners = async () => {
-    const q = query(collection(db, "banners"), orderBy("createdAt", "desc"));
+    const q = query(collection(db, "banners"));
     const snap = await getDocs(q);
-    const list: BannerItem[] = snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        tag: String(data.tag || "CETAKSU"),
-        title: String(data.title || ""),
-        subtitle: String(data.subtitle || ""),
-        ctaText: String(data.ctaText || "Lihat Katalog"),
-        imageUrl: String(data.imageUrl || ""),
-        expiresAt: String(data.expiresAt || ""),
-        active: data.active !== false,
-        createdAt: Number(data.createdAt || 0),
-      };
-    });
+    const list: BannerItem[] = snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          tag: String(data.tag || "CETAKSU"),
+          title: String(data.title || ""),
+          subtitle: String(data.subtitle || ""),
+          ctaText: String(data.ctaText || "Lihat Katalog"),
+          imageUrl: String(data.imageUrl || ""),
+          expiresAt: String(data.expiresAt || ""),
+          active: data.active !== false,
+          createdAt: Number(data.createdAt || 0),
+        };
+      })
+      .sort((a, b) => b.createdAt - a.createdAt);
     setBanners(list);
   };
 
@@ -407,57 +494,66 @@ export default function AdminPage() {
   };
 
   const fetchProducts = async () => {
-    const q = query(collection(db, "products"), orderBy("name"));
+    const q = query(collection(db, "products"));
     const snap = await getDocs(q);
-    const list: ProductItem[] = snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        name: String(data.name || ""),
-        category: String(data.category || DEFAULT_CATEGORIES[0]),
-        price: Number(data.price || 0),
-        imageUrl: String(data.imageUrl || ""),
-        description: String(data.description || ""),
-        listingType:
-          data.listingType === "catalog_only" ? "catalog_only" : "sale",
-        periodLabel: String(data.periodLabel || ""),
-      };
-    });
+    const list: ProductItem[] = snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          name: String(data.name || ""),
+          category: String(data.category || DEFAULT_CATEGORIES[0]),
+          price: Number(data.price || 0),
+          imageUrl: String(data.imageUrl || ""),
+          description: String(data.description || ""),
+          listingType:
+            data.listingType === "catalog_only" ? "catalog_only" : "sale",
+          periodLabel: String(data.periodLabel || ""),
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
     setProducts(list);
   };
 
   const fetchOrders = async () => {
     setLoadingOrders(true);
     try {
-      const q = query(collection(db, "orders"), orderBy("createdAt", "desc"));
+      const q = query(collection(db, "orders"));
       const snap = await getDocs(q);
-      const list: OrderItem[] = snap.docs.map((d) => {
-        const data = d.data();
-        const rawItems = Array.isArray(data.items) ? data.items : [];
-        const parsedItems: OrderLineItem[] = rawItems.map((it) => ({
-          name: String(it?.name || "Item"),
-          size: it?.size ? String(it.size) : undefined,
-          quantity: Math.max(1, Number(it?.quantity || 1)),
-          price: Number(it?.price || 0),
-          note: it?.note ? String(it.note) : undefined,
-        }));
+      const list: OrderItem[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const rawItems = Array.isArray(data.items) ? data.items : [];
+          const parsedItems: OrderLineItem[] = rawItems.map((it) => ({
+            name: String(it?.name || "Item"),
+            size: it?.size ? String(it.size) : undefined,
+            quantity: Math.max(1, Number(it?.quantity || 1)),
+            price: Number(it?.price || 0),
+            note: it?.note ? String(it.note) : undefined,
+          }));
 
-        const computedTotal =
-          Number(data.totalAmount || 0) ||
-          parsedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+          const computedTotal =
+            Number(data.totalAmount || 0) ||
+            parsedItems.reduce(
+              (sum, item) => sum + item.price * item.quantity,
+              0
+            );
 
-        return {
-          id: d.id,
-          customerName: String(data.customerName || data.name || ""),
-          customerEmail: String(data.customerEmail || data.email || ""),
-          items: parsedItems,
-          totalAmount: computedTotal,
-          paymentStatus: String(data.paymentStatus || "pending_checkout"),
-          orderStatus: normalizeOrderStatus(data.orderStatus),
-          stripeSessionId: String(data.stripeSessionId || data.sessionId || ""),
-          createdAt: Number(data.createdAt || 0),
-        };
-      });
+          return {
+            id: d.id,
+            customerName: String(data.customerName || data.name || ""),
+            customerEmail: String(data.customerEmail || data.email || ""),
+            items: parsedItems,
+            totalAmount: computedTotal,
+            paymentStatus: String(data.paymentStatus || "pending_checkout"),
+            orderStatus: normalizeOrderStatus(data.orderStatus),
+            stripeSessionId: String(
+              data.stripeSessionId || data.sessionId || ""
+            ),
+            createdAt: Number(data.createdAt || 0),
+          };
+        })
+        .sort((a, b) => b.createdAt - a.createdAt);
       setOrders(list);
     } catch (err) {
       setOrderMsg(
@@ -637,8 +733,12 @@ export default function AdminPage() {
         font-size: 12px;
         cursor: pointer;
       }
-      .cetaksu-btn-ghost:hover {
+      .cetaksu-btn-ghost:hover:not(:disabled) {
         background: #223228;
+      }
+      .cetaksu-btn-ghost:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
       }
       .cetaksu-btn-danger {
         background: rgba(185, 28, 28, 0.16);
@@ -1639,12 +1739,12 @@ export default function AdminPage() {
             <div
               style={{ display: "flex", flexDirection: "column", gap: "16px" }}
             >
-              {/* TAMBAH / BUANG KATEGORI PRODUK & KATALOG */}
+              {/* TAMBAH / SUSUN / BUANG KATEGORI PRODUK & KATALOG */}
               <div className="cetaksu-panel">
                 <h2
                   style={{ margin: "0 0 4px", fontSize: "16px", fontWeight: 900 }}
                 >
-                  Tambah / Buang Kategori Produk & Katalog
+                  Susun, Tambah & Buang Kategori Produk & Katalog
                 </h2>
                 <p
                   style={{
@@ -1653,8 +1753,9 @@ export default function AdminPage() {
                     color: "#9DB0A2",
                   }}
                 >
-                  Kategori yang ditambah atau dibuang di sini akan terus kemas
-                  kini pada pilihan kategori di bawah.
+                  Guna butang ↑ dan ↓ untuk tentukan kategori mana duduk paling
+                  awal (atas) atau akhir (bawah). Susunan ini kekal dan tidak
+                  berubah bila ada produk baru ditambah.
                 </p>
 
                 <form
@@ -1672,7 +1773,7 @@ export default function AdminPage() {
                     onChange={(e) => setNewCategoryInput(e.target.value)}
                     placeholder="Nama kategori baru (cth: Jersey, Hoodie, Cop, Banner)"
                     className="cetaksu-dark-input"
-                    style={{ flex: "1 1 240px", width: "auto" }}
+                    style={{ flex: "1 1 220px", width: "auto" }}
                   />
                   <button
                     type="submit"
@@ -1682,6 +1783,17 @@ export default function AdminPage() {
                   >
                     + Tambah Kategori
                   </button>
+                  {categoryDocs.length === 0 && (
+                    <button
+                      type="button"
+                      disabled={categoryBusy}
+                      onClick={handleSeedDefaultCategories}
+                      className="cetaksu-btn-ghost"
+                      style={{ padding: "9px 14px" }}
+                    >
+                      Aktifkan Susunan & Buang Untuk Semua
+                    </button>
+                  )}
                 </form>
 
                 {categoryMsg && (
@@ -1699,34 +1811,97 @@ export default function AdminPage() {
 
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                   {categoryDocs.length > 0 ? (
-                    categoryDocs.map((cDoc) => (
+                    categoryDocs.map((cDoc, idx) => (
                       <span
                         key={cDoc.id}
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
-                          gap: "7px",
+                          gap: "5px",
                           background: "#19251E",
                           border: "1px solid #2A3A30",
                           borderRadius: "999px",
-                          padding: "5px 12px",
+                          padding: "5px 10px",
                           fontSize: "12px",
                           fontWeight: 700,
                         }}
                       >
+                        <span
+                          style={{
+                            fontSize: "10px",
+                            color: "#9DB0A2",
+                            fontWeight: 800,
+                          }}
+                        >
+                          {idx + 1}.
+                        </span>
                         <span>{cDoc.name}</span>
+                        <button
+                          type="button"
+                          disabled={categoryBusy || idx === 0}
+                          onClick={() => handleMoveCategory(idx, "up")}
+                          aria-label={`Gerakkan ${cDoc.name} ke atas`}
+                          title="Naik ke atas"
+                          style={{
+                            background: "#223228",
+                            border: "1px solid #354A3D",
+                            borderRadius: "6px",
+                            color: "#E8F5E9",
+                            cursor:
+                              categoryBusy || idx === 0
+                                ? "not-allowed"
+                                : "pointer",
+                            opacity: categoryBusy || idx === 0 ? 0.35 : 1,
+                            fontSize: "10px",
+                            fontWeight: 900,
+                            padding: "1px 5px",
+                            lineHeight: 1.2,
+                          }}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          disabled={
+                            categoryBusy || idx === categoryDocs.length - 1
+                          }
+                          onClick={() => handleMoveCategory(idx, "down")}
+                          aria-label={`Gerakkan ${cDoc.name} ke bawah`}
+                          title="Turun ke bawah"
+                          style={{
+                            background: "#223228",
+                            border: "1px solid #354A3D",
+                            borderRadius: "6px",
+                            color: "#E8F5E9",
+                            cursor:
+                              categoryBusy || idx === categoryDocs.length - 1
+                                ? "not-allowed"
+                                : "pointer",
+                            opacity:
+                              categoryBusy || idx === categoryDocs.length - 1
+                                ? 0.35
+                                : 1,
+                            fontSize: "10px",
+                            fontWeight: 900,
+                            padding: "1px 5px",
+                            lineHeight: 1.2,
+                          }}
+                        >
+                          ↓
+                        </button>
                         <button
                           type="button"
                           disabled={categoryBusy}
                           onClick={() => handleRemoveCategory(cDoc)}
                           aria-label={`Buang kategori ${cDoc.name}`}
+                          title="Buang kategori"
                           style={{
                             background: "transparent",
                             border: "none",
                             color: "#FCA5A5",
-                            cursor: "pointer",
+                            cursor: categoryBusy ? "not-allowed" : "pointer",
                             fontWeight: 900,
-                            padding: 0,
+                            padding: "0 2px",
                             lineHeight: 1,
                           }}
                         >
@@ -1736,9 +1911,9 @@ export default function AdminPage() {
                     ))
                   ) : (
                     <span style={{ fontSize: "12px", color: "#9DB0A2" }}>
-                      Sedang guna kategori lalai (
-                      {DEFAULT_CATEGORIES.join(", ")}) — tambah kategori baru
-                      untuk simpan ke Firestore.
+                      Sedang guna kategori lalai ({DEFAULT_CATEGORIES.join(", ")})
+                      — tekan &quot;Aktifkan Susunan &amp; Buang Untuk
+                      Semua&quot; atau tambah kategori baru.
                     </span>
                   )}
                 </div>
