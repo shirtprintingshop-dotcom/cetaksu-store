@@ -10,7 +10,13 @@ import {
   Search,
   ArrowRight,
 } from "lucide-react";
-import { collection, getDocs, orderBy, query } from "firebase/firestore";
+import {
+  collection,
+  getDocs,
+  onSnapshot,
+  orderBy,
+  query,
+} from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 type Product = {
@@ -45,8 +51,7 @@ type BannerSlide = {
 
 type CustomerTab = "menu" | "katalog" | "info";
 
-const CATEGORIES = [
-  "Semua",
+const DEFAULT_CATEGORIES = [
   "Sublimation",
   "Merchandise",
   "Sulaman",
@@ -91,6 +96,7 @@ export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
 
+  const [firestoreCategories, setFirestoreCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
@@ -116,6 +122,46 @@ export default function HomePage() {
     type: "success" | "cancel";
     sessionId?: string;
   } | null>(null);
+
+  useEffect(() => {
+    const q = query(collection(db, "categories"), orderBy("name", "asc"));
+    const unsub = onSnapshot(q, (snap) => {
+      const names = snap.docs
+        .map((d) => String(d.data().name || "").trim())
+        .filter((n) => n.length > 0);
+      setFirestoreCategories(names);
+    });
+    return () => unsub();
+  }, []);
+
+  const categories = React.useMemo(() => {
+    const base =
+      firestoreCategories.length > 0
+        ? firestoreCategories
+        : DEFAULT_CATEGORIES;
+    const existingProductCats = products
+      .map((p) => String(p.category || "").trim())
+      .filter((c) => c.length > 0);
+
+    const merged: string[] = [];
+    for (const cat of [...base, ...existingProductCats]) {
+      if (!merged.some((m) => m.toLowerCase() === cat.toLowerCase())) {
+        merged.push(cat);
+      }
+    }
+    return ["Semua", ...merged];
+  }, [firestoreCategories, products]);
+
+  useEffect(() => {
+    if (
+      selectedCategory !== "Semua" &&
+      !categories.some(
+        (c) => c.toLowerCase() === selectedCategory.toLowerCase()
+      )
+    ) {
+      setSelectedCategory("Semua");
+    }
+  }, [categories, selectedCategory]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -212,7 +258,8 @@ export default function HomePage() {
 
   const matchesCommonFilters = (item: Product) => {
     const matchCategory =
-      selectedCategory === "Semua" || item.category === selectedCategory;
+      selectedCategory === "Semua" ||
+      item.category.toLowerCase() === selectedCategory.toLowerCase();
     const matchSearch =
       !searchQuery.trim() ||
       item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -890,7 +937,7 @@ export default function HomePage() {
                 </div>
 
                 <div className="cetaksu-cat-list">
-                  {CATEGORIES.map((cat) => (
+                  {categories.map((cat) => (
                     <button
                       key={cat}
                       type="button"
@@ -1153,7 +1200,7 @@ export default function HomePage() {
                     gap: "7px",
                   }}
                 >
-                  {CATEGORIES.map((cat) => (
+                  {categories.map((cat) => (
                     <button
                       key={cat}
                       type="button"
