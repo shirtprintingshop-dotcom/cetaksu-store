@@ -20,6 +20,11 @@ import {
 import { auth, db, CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET } from "@/lib/firebase";
 
 const ADMIN_CATEGORIES = [
+  "Sublimation",
+  "Merchandise",
+  "Sulaman",
+  "DTF",
+  "Silkscreen",
   "Roundneck SS",
   "Roundneck LS",
   "Muslimah A",
@@ -28,6 +33,8 @@ const ADMIN_CATEGORIES = [
   "V Neck",
   "Kemeja",
 ];
+
+type ListingType = "sale" | "catalog_only";
 
 type AdminSection =
   | "dashboard"
@@ -45,6 +52,8 @@ type ProductItem = {
   price: number;
   imageUrl: string;
   description: string;
+  listingType?: ListingType;
+  periodLabel?: string;
 };
 
 type BannerItem = {
@@ -157,6 +166,8 @@ export default function AdminPage() {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [name, setName] = useState("");
   const [category, setCategory] = useState(ADMIN_CATEGORIES[0]);
+  const [listingType, setListingType] = useState<ListingType>("sale");
+  const [periodLabel, setPeriodLabel] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -174,7 +185,7 @@ export default function AdminPage() {
   const [shopPhone, setShopPhone] = useState("+60194138287");
   const [shopHours, setShopHours] = useState("Isnin – Sabtu, 9:00 PG – 6:00 PTG");
   const [shopNotice, setShopNotice] = useState(
-    "Tempahan untuk ambil di kedai / semakan status cetakan berkala."
+    "Sublimation, Merchandise, Sulaman & Tempahan • Ambil di Kedai Sahaja."
   );
   const [settingsSavedMsg, setSettingsSavedMsg] = useState("");
 
@@ -290,10 +301,19 @@ export default function AdminPage() {
   const fetchProducts = async () => {
     const q = query(collection(db, "products"), orderBy("name"));
     const snap = await getDocs(q);
-    const list: ProductItem[] = snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<ProductItem, "id">),
-    }));
+    const list: ProductItem[] = snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        name: String(data.name || ""),
+        category: String(data.category || ADMIN_CATEGORIES[0]),
+        price: Number(data.price || 0),
+        imageUrl: String(data.imageUrl || ""),
+        description: String(data.description || ""),
+        listingType: data.listingType === "catalog_only" ? "catalog_only" : "sale",
+        periodLabel: String(data.periodLabel || ""),
+      };
+    });
     setProducts(list);
   };
 
@@ -386,14 +406,18 @@ export default function AdminPage() {
       await addDoc(collection(db, "products"), {
         name: name.trim(),
         category,
-        price: Number(price),
+        price: Number(price || 0),
         description: description.trim(),
         imageUrl,
+        listingType,
+        periodLabel: listingType === "catalog_only" ? periodLabel.trim() : "",
       });
 
       setName("");
       setPrice("");
       setDescription("");
+      setPeriodLabel("");
+      setListingType("sale");
       setImageFile(null);
       setStatusMsg("Produk berjaya disimpan ke Firestore & Cloudinary.");
       await fetchProducts();
@@ -720,7 +744,7 @@ export default function AdminPage() {
       {globalThemeStyles}
 
       <div className="cetaksu-main-3col">
-        {/* SIDEBAR KIRI IKUT MENU RUJUKAN */}
+        {/* SIDEBAR KIRI */}
         <aside
           className="cetaksu-panel"
           style={{
@@ -755,7 +779,6 @@ export default function AdminPage() {
             </div>
           </div>
 
-          {/* 1. Ringkasan Dashboard */}
           <button
             type="button"
             onClick={() => {
@@ -767,7 +790,6 @@ export default function AdminPage() {
             <span>Ringkasan Dashboard</span>
           </button>
 
-          {/* 2. Pesanan / Orders */}
           <div>
             <button
               type="button"
@@ -797,7 +819,6 @@ export default function AdminPage() {
             </div>
           </div>
 
-          {/* 3. Iklan / Promosi */}
           <div>
             <button
               type="button"
@@ -817,14 +838,13 @@ export default function AdminPage() {
             </div>
           </div>
 
-          {/* 4. Katalog Baju */}
           <div>
             <button
               type="button"
               onClick={() => setActiveTab("products")}
               style={menuBtnStyle("products")}
             >
-              <span>KATALOG BAJU</span>
+              <span>KATALOG & PRODUK</span>
               <span style={{ fontSize: "11px" }}>{products.length}</span>
             </button>
             <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
@@ -836,12 +856,11 @@ export default function AdminPage() {
                 <span>Paparan Katalog</span>
               </a>
               <button type="button" onClick={() => setActiveTab("products")} className="cetaksu-sub-btn">
-                <span>Urus Produk Baju</span>
+                <span>Tambah / Padam Produk</span>
               </button>
             </div>
           </div>
 
-          {/* 5. Produksi & Cetak */}
           <div>
             <button
               type="button"
@@ -852,18 +871,14 @@ export default function AdminPage() {
             </button>
             <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
               <button type="button" onClick={() => setActiveTab("production")} className="cetaksu-sub-btn">
-                <span>Urus Jenis Produksi</span>
+                <span>Sublimation, Merchandise, Sulaman</span>
               </button>
               <button type="button" onClick={() => setActiveTab("production")} className="cetaksu-sub-btn">
-                <span>DTF, Sublimation, Silkscreen</span>
-              </button>
-              <button type="button" onClick={() => setActiveTab("products")} className="cetaksu-sub-btn">
-                <span>Tambah / Padam Produk</span>
+                <span>DTF & Silkscreen</span>
               </button>
             </div>
           </div>
 
-          {/* 6. Laporan Jualan */}
           <button
             type="button"
             onClick={() => setActiveTab("sales")}
@@ -872,7 +887,6 @@ export default function AdminPage() {
             <span>LAPORAN JUALAN</span>
           </button>
 
-          {/* 7. Tetapan Kedai */}
           <div>
             <button
               type="button"
@@ -923,7 +937,6 @@ export default function AdminPage() {
 
         {/* TENGAH: KANDUNGAN UTAMA */}
         <main style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
-          {/* Top Bar */}
           <div
             className="cetaksu-panel"
             style={{
@@ -987,7 +1000,6 @@ export default function AdminPage() {
                   </button>
                 </div>
 
-                {/* 4 Kad Ringkasan Atas */}
                 <div
                   style={{
                     display: "grid",
@@ -1039,7 +1051,6 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {/* Senarai Pesanan Masuk */}
               <div className="cetaksu-panel">
                 <div
                   style={{
@@ -1234,7 +1245,7 @@ export default function AdminPage() {
             <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               <form onSubmit={handleAddProduct} className="cetaksu-panel">
                 <h2 style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 900 }}>
-                  Tambah / Padam Produk Baju
+                  Tambah / Padam Produk & Item Katalog
                 </h2>
 
                 <div
@@ -1249,7 +1260,7 @@ export default function AdminPage() {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Nama produk (cth: Jersey Gerik Night Walk)"
+                    placeholder="Nama produk / baju / merchandise / sulaman"
                     className="cetaksu-dark-input"
                   />
 
@@ -1265,29 +1276,49 @@ export default function AdminPage() {
                     ))}
                   </select>
 
+                  <select
+                    value={listingType}
+                    onChange={(e) => setListingType(e.target.value as ListingType)}
+                    className="cetaksu-dark-select"
+                  >
+                    <option value="sale">Untuk Dijual / Tempah (Masuk Troli)</option>
+                    <option value="catalog_only">Katalog Sahaja (Masa Tertentu / Tiada Jualan)</option>
+                  </select>
+
                   <input
                     type="number"
                     step="0.01"
-                    required
+                    required={listingType === "sale"}
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    placeholder="Harga (RM)"
+                    placeholder={listingType === "catalog_only" ? "Harga rujukan (pilihan)" : "Harga (RM)"}
                     className="cetaksu-dark-input"
                   />
+
+                  {listingType === "catalog_only" && (
+                    <input
+                      type="text"
+                      value={periodLabel}
+                      onChange={(e) => setPeriodLabel(e.target.value)}
+                      placeholder="Tempoh katalog (cth: Koleksi Disember 2026)"
+                      className="cetaksu-dark-input"
+                      style={{ gridColumn: "1 / -1" }}
+                    />
+                  )}
 
                   <input
                     type="file"
                     accept="image/*"
                     onChange={(e) => setImageFile(e.target.files?.[0] || null)}
                     className="cetaksu-dark-input"
-                    style={{ padding: "8px 12px", fontSize: "12px" }}
+                    style={{ gridColumn: "1 / -1", padding: "8px 12px", fontSize: "12px" }}
                   />
 
                   <textarea
                     rows={2}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Penerangan produk, jenis kain, atau info saiz"
+                    placeholder="Penerangan produk, jenis kain sublimation, sulaman, atau merchandise"
                     className="cetaksu-dark-textarea"
                     style={{ gridColumn: "1 / -1" }}
                   />
@@ -1311,7 +1342,7 @@ export default function AdminPage() {
 
               <div className="cetaksu-panel">
                 <h3 style={{ margin: "0 0 12px", fontSize: "16px", fontWeight: 900 }}>
-                  Produk Aktif ({products.length})
+                  Senarai Produk & Katalog ({products.length})
                 </h3>
                 <div
                   style={{
@@ -1343,7 +1374,7 @@ export default function AdminPage() {
                             position: "absolute",
                             top: "8px",
                             left: "8px",
-                            background: "#3C4D3E",
+                            background: p.listingType === "catalog_only" ? "#1E3A2F" : "#3C4D3E",
                             color: "#FFFFFF",
                             padding: "2px 8px",
                             borderRadius: "999px",
@@ -1351,14 +1382,22 @@ export default function AdminPage() {
                             fontWeight: 700,
                           }}
                         >
-                          {p.category}
+                          {p.listingType === "catalog_only" ? "Katalog Sahaja" : p.category}
                         </span>
                       </div>
                       <div style={{ padding: "12px", display: "flex", flexDirection: "column", gap: "8px", flex: 1, justifyContent: "space-between" }}>
-                        <p style={{ margin: 0, fontWeight: 800, fontSize: "13px" }}>{p.name}</p>
+                        <div>
+                          <p style={{ margin: 0, fontWeight: 800, fontSize: "13px" }}>{p.name}</p>
+                          <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#9DB0A2" }}>
+                            {p.category}
+                            {p.periodLabel ? ` • ${p.periodLabel}` : ""}
+                          </p>
+                        </div>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                          <span style={{ fontWeight: 900, fontSize: "14px", color: "#A7F3D0" }}>
-                            RM {Number(p.price).toFixed(2)}
+                          <span style={{ fontWeight: 900, fontSize: "13px", color: "#A7F3D0" }}>
+                            {p.listingType === "catalog_only" && Number(p.price) === 0
+                              ? "Rujukan Katalog"
+                              : `RM ${Number(p.price).toFixed(2)}`}
                           </span>
                           <button type="button" onClick={() => handleDeleteProduct(p.id)} className="cetaksu-btn-danger">
                             Padam
@@ -1520,16 +1559,16 @@ export default function AdminPage() {
           {activeTab === "production" && (
             <div className="cetaksu-panel">
               <h2 style={{ margin: "0 0 8px", fontSize: "17px", fontWeight: 900 }}>
-                Produksi & Cetak (DTF, Sublimation, Silkscreen)
+                Produksi & Cetak (Sublimation, Merchandise, Sulaman, DTF & Silkscreen)
               </h2>
               <p style={{ margin: "0 0 14px", fontSize: "12px", color: "#9DB0A2" }}>
-                Rujukan kaedah cetakan & kategori baju yang diuruskan di kedai.
+                Rujukan perkhidmatan cetakan & produk yang ditawarkan di kedai.
               </p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
                 {[
-                  { title: "DTF Printing", desc: "Cetakan penuh warna untuk baju & jersey" },
-                  { title: "Sublimation", desc: "Sesuai untuk jersi microfiber & sukan" },
-                  { title: "Silkscreen", desc: "Tempahan pukal mengikut spesifikasi" },
+                  { title: "Sublimation", desc: "Baju & jersi sublimasi warna penuh" },
+                  { title: "Merchandise", desc: "Item promosi & cenderamata kedai" },
+                  { title: "Sulaman", desc: "Sulaman logo & nama kemas" },
                 ].map((m) => (
                   <div key={m.title} className="cetaksu-kpi">
                     <p style={{ margin: 0, fontWeight: 900, fontSize: "14px" }}>{m.title}</p>
@@ -1617,7 +1656,7 @@ export default function AdminPage() {
           )}
         </main>
 
-        {/* PANEL KANAN IKUT GAMBAR RUJUKAN */}
+        {/* PANEL KANAN */}
         <aside
           className="cetaksu-right-rail"
           style={{
@@ -1628,10 +1667,9 @@ export default function AdminPage() {
             gap: "16px",
           }}
         >
-          {/* Katalog Baju Kedai */}
           <div className="cetaksu-panel">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
-              <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>Katalog Baju Kedai</h3>
+              <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>Katalog & Produk Kedai</h3>
               <span style={{ fontSize: "11px", color: "#9DB0A2", fontWeight: 700 }}>
                 {products.length} item
               </span>
@@ -1665,7 +1703,10 @@ export default function AdminPage() {
                         {p.name}
                       </p>
                       <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#9DB0A2" }}>
-                        {p.category} • RM {Number(p.price).toFixed(2)}
+                        {p.category} •{" "}
+                        {p.listingType === "catalog_only"
+                          ? "Katalog Sahaja"
+                          : `RM ${Number(p.price).toFixed(2)}`}
                       </p>
                     </div>
                     <span
@@ -1696,7 +1737,6 @@ export default function AdminPage() {
             </button>
           </div>
 
-          {/* Urus Iklan / Banner Promosi */}
           <div className="cetaksu-panel">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
               <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>
