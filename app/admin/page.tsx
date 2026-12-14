@@ -16,10 +16,17 @@ import {
   doc,
   query,
   orderBy,
+  onSnapshot,
+  serverTimestamp,
 } from "firebase/firestore";
-import { auth, db, CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET } from "@/lib/firebase";
+import {
+  auth,
+  db,
+  CLOUDINARY_CLOUD_NAME,
+  CLOUDINARY_UPLOAD_PRESET,
+} from "@/lib/firebase";
 
-const ADMIN_CATEGORIES = [
+const DEFAULT_CATEGORIES = [
   "Sublimation",
   "Merchandise",
   "Sulaman",
@@ -33,6 +40,11 @@ const ADMIN_CATEGORIES = [
   "V Neck",
   "Kemeja",
 ];
+
+type CategoryDoc = {
+  id: string;
+  name: string;
+};
 
 type ListingType = "sale" | "catalog_only";
 
@@ -150,6 +162,12 @@ export default function AdminPage() {
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
 
+  // State Kategori Dinamik (Firestore `categories`)
+  const [categoryDocs, setCategoryDocs] = useState<CategoryDoc[]>([]);
+  const [newCategoryInput, setNewCategoryInput] = useState("");
+  const [categoryBusy, setCategoryBusy] = useState(false);
+  const [categoryMsg, setCategoryMsg] = useState("");
+
   // State Banner Iklan
   const [banners, setBanners] = useState<BannerItem[]>([]);
   const [bannerTag, setBannerTag] = useState("CETAKSU STUDIO");
@@ -165,7 +183,7 @@ export default function AdminPage() {
   // State Produk
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [name, setName] = useState("");
-  const [category, setCategory] = useState(ADMIN_CATEGORIES[0]);
+  const [category, setCategory] = useState(DEFAULT_CATEGORIES[0]);
   const [listingType, setListingType] = useState<ListingType>("sale");
   const [periodLabel, setPeriodLabel] = useState("");
   const [price, setPrice] = useState("");
@@ -189,6 +207,34 @@ export default function AdminPage() {
   );
   const [settingsSavedMsg, setSettingsSavedMsg] = useState("");
 
+  const availableCategoryNames =
+    categoryDocs.length > 0
+      ? categoryDocs.map((c) => c.name)
+      : DEFAULT_CATEGORIES;
+
+  useEffect(() => {
+    const q = query(collection(db, "categories"), orderBy("name", "asc"));
+    const unsub = onSnapshot(q, (snap) => {
+      const list: CategoryDoc[] = snap.docs
+        .map((d) => ({
+          id: d.id,
+          name: String(d.data().name || "").trim(),
+        }))
+        .filter((c) => c.name.length > 0);
+      setCategoryDocs(list);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (
+      availableCategoryNames.length > 0 &&
+      !availableCategoryNames.includes(category)
+    ) {
+      setCategory(availableCategoryNames[0]);
+    }
+  }, [availableCategoryNames, category]);
+
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -201,6 +247,68 @@ export default function AdminPage() {
     });
     return () => unsub();
   }, []);
+
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCategoryMsg("");
+    const cleanName = newCategoryInput.trim();
+    if (!cleanName) return;
+
+    const alreadyExists = availableCategoryNames.some(
+      (c) => c.toLowerCase() === cleanName.toLowerCase()
+    );
+    if (alreadyExists) {
+      setCategoryMsg(`Kategori "${cleanName}" sudah ada dalam senarai.`);
+      return;
+    }
+
+    setCategoryBusy(true);
+    try {
+      if (categoryDocs.length === 0) {
+        for (const baseCat of DEFAULT_CATEGORIES) {
+          await addDoc(collection(db, "categories"), {
+            name: baseCat,
+            createdAt: serverTimestamp(),
+          });
+        }
+      }
+
+      const isDefault = DEFAULT_CATEGORIES.some(
+        (b) => b.toLowerCase() === cleanName.toLowerCase()
+      );
+      if (!isDefault) {
+        await addDoc(collection(db, "categories"), {
+          name: cleanName,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      setCategory(cleanName);
+      setNewCategoryInput("");
+      setCategoryMsg(`Kategori "${cleanName}" berjaya ditambah.`);
+    } catch (err) {
+      setCategoryMsg(
+        err instanceof Error ? err.message : "Gagal menambah kategori."
+      );
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
+
+  const handleRemoveCategory = async (catDoc: CategoryDoc) => {
+    setCategoryMsg("");
+    setCategoryBusy(true);
+    try {
+      await deleteDoc(doc(db, "categories", catDoc.id));
+      setCategoryMsg(`Kategori "${catDoc.name}" telah dibuang.`);
+    } catch (err) {
+      setCategoryMsg(
+        err instanceof Error ? err.message : "Gagal membuang kategori."
+      );
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
 
   const uploadToCloudinary = async (file: File): Promise<string> => {
     const formData = new FormData();
@@ -306,11 +414,12 @@ export default function AdminPage() {
       return {
         id: d.id,
         name: String(data.name || ""),
-        category: String(data.category || ADMIN_CATEGORIES[0]),
+        category: String(data.category || DEFAULT_CATEGORIES[0]),
         price: Number(data.price || 0),
         imageUrl: String(data.imageUrl || ""),
         description: String(data.description || ""),
-        listingType: data.listingType === "catalog_only" ? "catalog_only" : "sale",
+        listingType:
+          data.listingType === "catalog_only" ? "catalog_only" : "sale",
         periodLabel: String(data.periodLabel || ""),
       };
     });
@@ -361,14 +470,21 @@ export default function AdminPage() {
     }
   };
 
-  const handleUpdateOrderStatus = async (orderId: string, nextStatus: OrderStatusType) => {
+  const handleUpdateOrderStatus = async (
+    orderId: string,
+    nextStatus: OrderStatusType
+  ) => {
     setOrderMsg("");
     try {
       await updateDoc(doc(db, "orders", orderId), { orderStatus: nextStatus });
-      setOrderMsg(`Status order #${orderId.slice(0, 6)} dikemas kini kepada "${nextStatus}".`);
+      setOrderMsg(
+        `Status order #${orderId.slice(0, 6)} dikemas kini kepada "${nextStatus}".`
+      );
       await fetchOrders();
     } catch (err) {
-      setOrderMsg(err instanceof Error ? err.message : "Ralat mengemas kini status order.");
+      setOrderMsg(
+        err instanceof Error ? err.message : "Ralat mengemas kini status order."
+      );
     }
   };
 
@@ -379,7 +495,9 @@ export default function AdminPage() {
       setOrderMsg(`Rekod order #${orderId.slice(0, 6)} telah dipadam.`);
       await fetchOrders();
     } catch (err) {
-      setOrderMsg(err instanceof Error ? err.message : "Ralat memadam rekod order.");
+      setOrderMsg(
+        err instanceof Error ? err.message : "Ralat memadam rekod order."
+      );
     }
   };
 
@@ -592,7 +710,11 @@ export default function AdminPage() {
     return (
       <div
         className="cetaksu-dark-shell"
-        style={{ display: "flex", alignItems: "center", justifyContent: "center" }}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
       >
         {globalThemeStyles}
         <p style={{ fontSize: "14px", color: "#9DB0A2", fontWeight: 700 }}>
@@ -614,8 +736,19 @@ export default function AdminPage() {
         }}
       >
         {globalThemeStyles}
-        <form onSubmit={handleLogin} className="cetaksu-panel" style={{ width: "100%", maxWidth: "400px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "14px" }}>
+        <form
+          onSubmit={handleLogin}
+          className="cetaksu-panel"
+          style={{ width: "100%", maxWidth: "400px" }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "12px",
+              marginBottom: "14px",
+            }}
+          >
             <div
               style={{
                 background: "#FFFFFF",
@@ -696,7 +829,8 @@ export default function AdminPage() {
 
   const searchLower = orderSearch.trim().toLowerCase();
   const filteredOrders = orders.filter((o) => {
-    const matchesStatus = orderFilter === "Semua" || o.orderStatus === orderFilter;
+    const matchesStatus =
+      orderFilter === "Semua" || o.orderStatus === orderFilter;
     if (!matchesStatus) return false;
     if (!searchLower) return true;
     return (
@@ -712,7 +846,9 @@ export default function AdminPage() {
     .reduce((acc, o) => acc + Number(o.totalAmount || 0), 0);
 
   const newOrdersCount = orders.filter((o) => o.orderStatus === "Baru").length;
-  const processingOrdersCount = orders.filter((o) => o.orderStatus === "Sedang Diproses").length;
+  const processingOrdersCount = orders.filter(
+    (o) => o.orderStatus === "Sedang Diproses"
+  ).length;
   const readyOrdersCount = orders.filter((o) => o.orderStatus === "Siap").length;
   const activeBannersCount = banners.filter(
     (b) => b.active && !isBannerExpired(b.expiresAt)
@@ -723,7 +859,8 @@ export default function AdminPage() {
     textAlign: "left",
     padding: "9px 12px",
     borderRadius: "10px",
-    border: activeTab === section ? "1px solid #6E8F72" : "1px solid transparent",
+    border:
+      activeTab === section ? "1px solid #6E8F72" : "1px solid transparent",
     background: activeTab === section ? "#3C4D3E" : "transparent",
     color: activeTab === section ? "#FFFFFF" : "#C8D6CC",
     fontWeight: 800,
@@ -756,7 +893,15 @@ export default function AdminPage() {
             gap: "12px",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", paddingBottom: "8px", borderBottom: "1px solid #2A3A30" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              paddingBottom: "8px",
+              borderBottom: "1px solid #2A3A30",
+            }}
+          >
             <div
               style={{
                 background: "#FFFFFF",
@@ -772,8 +917,17 @@ export default function AdminPage() {
               />
             </div>
             <div>
-              <p style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>CETAKSU</p>
-              <span style={{ fontSize: "10px", fontWeight: 700, color: "#9DB0A2", letterSpacing: "0.05em" }}>
+              <p style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>
+                CETAKSU
+              </p>
+              <span
+                style={{
+                  fontSize: "10px",
+                  fontWeight: 700,
+                  color: "#9DB0A2",
+                  letterSpacing: "0.05em",
+                }}
+              >
                 / ADMIN DASHBOARD
               </span>
             </div>
@@ -799,10 +953,23 @@ export default function AdminPage() {
               <span>PESANAN / ORDERS</span>
               <span style={{ fontSize: "11px" }}>{orders.length}</span>
             </button>
-            <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
-              <button type="button" onClick={() => jumpToOrderStatus("Baru")} className="cetaksu-sub-btn">
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "2px",
+                marginTop: "4px",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => jumpToOrderStatus("Baru")}
+                className="cetaksu-sub-btn"
+              >
                 <span>Baru</span>
-                <span style={{ color: "#FCD34D", fontWeight: 700 }}>{newOrdersCount}</span>
+                <span style={{ color: "#FCD34D", fontWeight: 700 }}>
+                  {newOrdersCount}
+                </span>
               </button>
               <button
                 type="button"
@@ -810,11 +977,19 @@ export default function AdminPage() {
                 className="cetaksu-sub-btn"
               >
                 <span>Sedia Cetak</span>
-                <span style={{ color: "#A7F3D0", fontWeight: 700 }}>{processingOrdersCount}</span>
+                <span style={{ color: "#A7F3D0", fontWeight: 700 }}>
+                  {processingOrdersCount}
+                </span>
               </button>
-              <button type="button" onClick={() => jumpToOrderStatus("Siap")} className="cetaksu-sub-btn">
+              <button
+                type="button"
+                onClick={() => jumpToOrderStatus("Siap")}
+                className="cetaksu-sub-btn"
+              >
                 <span>Selesai</span>
-                <span style={{ color: "#9DB0A2", fontWeight: 700 }}>{readyOrdersCount}</span>
+                <span style={{ color: "#9DB0A2", fontWeight: 700 }}>
+                  {readyOrdersCount}
+                </span>
               </button>
             </div>
           </div>
@@ -828,11 +1003,26 @@ export default function AdminPage() {
               <span>IKLAN / PROMOSI</span>
               <span style={{ fontSize: "11px" }}>{banners.length}</span>
             </button>
-            <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
-              <button type="button" onClick={() => setActiveTab("banners")} className="cetaksu-sub-btn">
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "2px",
+                marginTop: "4px",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setActiveTab("banners")}
+                className="cetaksu-sub-btn"
+              >
                 <span>Urus Iklan</span>
               </button>
-              <button type="button" onClick={() => setActiveTab("banners")} className="cetaksu-sub-btn">
+              <button
+                type="button"
+                onClick={() => setActiveTab("banners")}
+                className="cetaksu-sub-btn"
+              >
                 <span>Tambah/Tutup Iklan</span>
               </button>
             </div>
@@ -847,7 +1037,14 @@ export default function AdminPage() {
               <span>KATALOG & PRODUK</span>
               <span style={{ fontSize: "11px" }}>{products.length}</span>
             </button>
-            <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "2px",
+                marginTop: "4px",
+              }}
+            >
               <a
                 href="/#katalog"
                 className="cetaksu-sub-btn"
@@ -855,7 +1052,11 @@ export default function AdminPage() {
               >
                 <span>Paparan Katalog</span>
               </a>
-              <button type="button" onClick={() => setActiveTab("products")} className="cetaksu-sub-btn">
+              <button
+                type="button"
+                onClick={() => setActiveTab("products")}
+                className="cetaksu-sub-btn"
+              >
                 <span>Tambah / Padam Produk</span>
               </button>
             </div>
@@ -869,11 +1070,26 @@ export default function AdminPage() {
             >
               <span>PRODUKSI & CETAK</span>
             </button>
-            <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
-              <button type="button" onClick={() => setActiveTab("production")} className="cetaksu-sub-btn">
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "2px",
+                marginTop: "4px",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setActiveTab("production")}
+                className="cetaksu-sub-btn"
+              >
                 <span>Sublimation, Merchandise, Sulaman</span>
               </button>
-              <button type="button" onClick={() => setActiveTab("production")} className="cetaksu-sub-btn">
+              <button
+                type="button"
+                onClick={() => setActiveTab("production")}
+                className="cetaksu-sub-btn"
+              >
                 <span>DTF & Silkscreen</span>
               </button>
             </div>
@@ -895,11 +1111,26 @@ export default function AdminPage() {
             >
               <span>TETAPAN KEDAI</span>
             </button>
-            <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
-              <button type="button" onClick={() => setActiveTab("settings")} className="cetaksu-sub-btn">
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "2px",
+                marginTop: "4px",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setActiveTab("settings")}
+                className="cetaksu-sub-btn"
+              >
                 <span>Profil & Info Kedai</span>
               </button>
-              <button type="button" onClick={() => setActiveTab("settings")} className="cetaksu-sub-btn">
+              <button
+                type="button"
+                onClick={() => setActiveTab("settings")}
+                className="cetaksu-sub-btn"
+              >
                 <span>Waktu Operasi & Notis</span>
               </button>
             </div>
@@ -914,13 +1145,24 @@ export default function AdminPage() {
               gap: "6px",
             }}
           >
-            <p style={{ margin: 0, fontSize: "11px", color: "#9DB0A2", wordBreak: "break-all" }}>
+            <p
+              style={{
+                margin: 0,
+                fontSize: "11px",
+                color: "#9DB0A2",
+                wordBreak: "break-all",
+              }}
+            >
               {user.email}
             </p>
             <a
               href="/"
               className="cetaksu-btn-ghost"
-              style={{ textAlign: "center", padding: "8px 12px", textDecoration: "none" }}
+              style={{
+                textAlign: "center",
+                padding: "8px 12px",
+                textDecoration: "none",
+              }}
             >
               Lihat Kedai Pelanggan
             </a>
@@ -936,7 +1178,14 @@ export default function AdminPage() {
         </aside>
 
         {/* TENGAH: KANDUNGAN UTAMA */}
-        <main style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
+        <main
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "16px",
+            minWidth: 0,
+          }}
+        >
           <div
             className="cetaksu-panel"
             style={{
@@ -982,10 +1231,27 @@ export default function AdminPage() {
           {(activeTab === "dashboard" || activeTab === "orders") && (
             <>
               <div className="cetaksu-panel">
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "14px" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                    marginBottom: "14px",
+                  }}
+                >
                   <div>
-                    <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 900 }}>Dashboard</h1>
-                    <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#9DB0A2" }}>
+                    <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 900 }}>
+                      Dashboard
+                    </h1>
+                    <p
+                      style={{
+                        margin: "2px 0 0",
+                        fontSize: "12px",
+                        color: "#9DB0A2",
+                      }}
+                    >
                       {shopNotice}
                     </p>
                   </div>
@@ -1008,40 +1274,98 @@ export default function AdminPage() {
                   }}
                 >
                   <div className="cetaksu-kpi">
-                    <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: "11px",
+                        fontWeight: 800,
+                        color: "#9DB0A2",
+                      }}
+                    >
                       PESANAN BARU
                     </p>
-                    <p style={{ margin: "6px 0 2px", fontSize: "22px", fontWeight: 900 }}>
+                    <p
+                      style={{
+                        margin: "6px 0 2px",
+                        fontSize: "22px",
+                        fontWeight: 900,
+                      }}
+                    >
                       {newOrdersCount}
                     </p>
-                    <p style={{ margin: 0, fontSize: "11px", color: "#FCD34D" }}>Perlu semakan</p>
+                    <p style={{ margin: 0, fontSize: "11px", color: "#FCD34D" }}>
+                      Perlu semakan
+                    </p>
                   </div>
 
                   <div className="cetaksu-kpi">
-                    <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: "11px",
+                        fontWeight: 800,
+                        color: "#9DB0A2",
+                      }}
+                    >
                       SEDANG DICETAK
                     </p>
-                    <p style={{ margin: "6px 0 2px", fontSize: "22px", fontWeight: 900 }}>
+                    <p
+                      style={{
+                        margin: "6px 0 2px",
+                        fontSize: "22px",
+                        fontWeight: 900,
+                      }}
+                    >
                       {processingOrdersCount}
                     </p>
-                    <p style={{ margin: 0, fontSize: "11px", color: "#A7F3D0" }}>Dalam proses</p>
+                    <p style={{ margin: 0, fontSize: "11px", color: "#A7F3D0" }}>
+                      Dalam proses
+                    </p>
                   </div>
 
                   <div className="cetaksu-kpi">
-                    <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: "11px",
+                        fontWeight: 800,
+                        color: "#9DB0A2",
+                      }}
+                    >
                       SEDIA UNTUK PICKUP
                     </p>
-                    <p style={{ margin: "6px 0 2px", fontSize: "22px", fontWeight: 900 }}>
+                    <p
+                      style={{
+                        margin: "6px 0 2px",
+                        fontSize: "22px",
+                        fontWeight: 900,
+                      }}
+                    >
                       {readyOrdersCount}
                     </p>
-                    <p style={{ margin: 0, fontSize: "11px", color: "#9DB0A2" }}>Status Siap</p>
+                    <p style={{ margin: 0, fontSize: "11px", color: "#9DB0A2" }}>
+                      Status Siap
+                    </p>
                   </div>
 
                   <div className="cetaksu-kpi">
-                    <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: "11px",
+                        fontWeight: 800,
+                        color: "#9DB0A2",
+                      }}
+                    >
                       JUALAN
                     </p>
-                    <p style={{ margin: "6px 0 2px", fontSize: "22px", fontWeight: 900 }}>
+                    <p
+                      style={{
+                        margin: "6px 0 2px",
+                        fontSize: "22px",
+                        fontWeight: 900,
+                      }}
+                    >
                       RM {totalSalesAmount.toFixed(2)}
                     </p>
                     <p style={{ margin: 0, fontSize: "11px", color: "#9DB0A2" }}>
@@ -1066,25 +1390,42 @@ export default function AdminPage() {
                     <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 900 }}>
                       Senarai Pesanan Masuk
                     </h2>
-                    <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#9DB0A2" }}>
-                      Tapis ikut status atau tukar ke &quot;Siap&quot; untuk highlight hijau #3C4D3E.
+                    <p
+                      style={{
+                        margin: "2px 0 0",
+                        fontSize: "12px",
+                        color: "#9DB0A2",
+                      }}
+                    >
+                      Tapis ikut status atau tukar ke &quot;Siap&quot; untuk
+                      highlight hijau #3C4D3E.
                     </p>
                   </div>
 
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-                    {(["Semua", "Baru", "Sedang Diproses", "Siap", "Dibatalkan"] as const).map(
-                      (st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => setOrderFilter(st)}
-                          className={orderFilter === st ? "cetaksu-btn-green" : "cetaksu-btn-ghost"}
-                          style={{ padding: "6px 11px", fontSize: "11px" }}
-                        >
-                          {st === "Semua" ? `Semua (${orders.length})` : st}
-                        </button>
-                      )
-                    )}
+                    {(
+                      [
+                        "Semua",
+                        "Baru",
+                        "Sedang Diproses",
+                        "Siap",
+                        "Dibatalkan",
+                      ] as const
+                    ).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setOrderFilter(st)}
+                        className={
+                          orderFilter === st
+                            ? "cetaksu-btn-green"
+                            : "cetaksu-btn-ghost"
+                        }
+                        style={{ padding: "6px 11px", fontSize: "11px" }}
+                      >
+                        {st === "Semua" ? `Semua (${orders.length})` : st}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
@@ -1114,13 +1455,21 @@ export default function AdminPage() {
                     Belum ada rekod order masuk untuk tapisan ini.
                   </p>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "10px",
+                    }}
+                  >
                     {filteredOrders.map((order) => {
                       const isSiap = order.orderStatus === "Siap";
                       return (
                         <div
                           key={order.id}
-                          className={`cetaksu-order-row ${isSiap ? "is-siap" : ""}`}
+                          className={`cetaksu-order-row ${
+                            isSiap ? "is-siap" : ""
+                          }`}
                         >
                           <div
                             style={{
@@ -1132,14 +1481,32 @@ export default function AdminPage() {
                             }}
                           >
                             <div>
-                              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                                <span style={{ fontFamily: "monospace", fontSize: "12px", fontWeight: 800, color: "#A7F3D0" }}>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "8px",
+                                  flexWrap: "wrap",
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontFamily: "monospace",
+                                    fontSize: "12px",
+                                    fontWeight: 800,
+                                    color: "#A7F3D0",
+                                  }}
+                                >
                                   #{order.id.slice(0, 8)}
                                 </span>
-                                <span style={{ fontWeight: 900, fontSize: "14px" }}>
+                                <span
+                                  style={{ fontWeight: 900, fontSize: "14px" }}
+                                >
                                   {order.customerName || "Pelanggan"}
                                 </span>
-                                <span style={{ fontSize: "12px", color: "#9DB0A2" }}>
+                                <span
+                                  style={{ fontSize: "12px", color: "#9DB0A2" }}
+                                >
                                   ({order.customerEmail || "Tiada E-mel"})
                                 </span>
                                 <span
@@ -1155,25 +1522,45 @@ export default function AdminPage() {
                                 </span>
                               </div>
 
-                              <p style={{ margin: "5px 0 0", fontSize: "12px", color: "#C5D4C9" }}>
+                              <p
+                                style={{
+                                  margin: "5px 0 0",
+                                  fontSize: "12px",
+                                  color: "#C5D4C9",
+                                }}
+                              >
                                 Jumlah:{" "}
                                 <strong style={{ color: "#FFFFFF" }}>
                                   RM {Number(order.totalAmount || 0).toFixed(2)}
                                 </strong>{" "}
                                 • Bayaran: <strong>{order.paymentStatus}</strong>
                                 {order.createdAt > 0
-                                  ? ` • ${new Date(order.createdAt).toLocaleString("ms-MY")}`
+                                  ? ` • ${new Date(
+                                      order.createdAt
+                                    ).toLocaleString("ms-MY")}`
                                   : ""}
                               </p>
 
                               {order.stripeSessionId && (
-                                <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#7C9182" }}>
+                                <p
+                                  style={{
+                                    margin: "2px 0 0",
+                                    fontSize: "11px",
+                                    color: "#7C9182",
+                                  }}
+                                >
                                   Stripe Session: {order.stripeSessionId}
                                 </p>
                               )}
                             </div>
 
-                            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                            <div
+                              style={{
+                                display: "flex",
+                                gap: "8px",
+                                alignItems: "center",
+                              }}
+                            >
                               <select
                                 value={order.orderStatus}
                                 onChange={(e) =>
@@ -1194,7 +1581,9 @@ export default function AdminPage() {
                                 }}
                               >
                                 <option value="Baru">Baru</option>
-                                <option value="Sedang Diproses">Sedang Diproses</option>
+                                <option value="Sedang Diproses">
+                                  Sedang Diproses
+                                </option>
                                 <option value="Siap">Siap</option>
                                 <option value="Dibatalkan">Dibatalkan</option>
                               </select>
@@ -1223,9 +1612,14 @@ export default function AdminPage() {
                               {order.items.map((it, idx) => (
                                 <li key={idx}>
                                   {it.name}
-                                  {it.size ? ` (${it.size})` : ""} × {it.quantity} —{" "}
+                                  {it.size ? ` (${it.size})` : ""} × {it.quantity}{" "}
+                                  —{" "}
                                   <strong>
-                                    RM {(Number(it.price || 0) * Number(it.quantity || 1)).toFixed(2)}
+                                    RM{" "}
+                                    {(
+                                      Number(it.price || 0) *
+                                      Number(it.quantity || 1)
+                                    ).toFixed(2)}
                                   </strong>
                                   {it.note ? ` [Nota: ${it.note}]` : ""}
                                 </li>
@@ -1242,9 +1636,122 @@ export default function AdminPage() {
           )}
 
           {activeTab === "products" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div
+              style={{ display: "flex", flexDirection: "column", gap: "16px" }}
+            >
+              {/* TAMBAH / BUANG KATEGORI PRODUK & KATALOG */}
+              <div className="cetaksu-panel">
+                <h2
+                  style={{ margin: "0 0 4px", fontSize: "16px", fontWeight: 900 }}
+                >
+                  Tambah / Buang Kategori Produk & Katalog
+                </h2>
+                <p
+                  style={{
+                    margin: "0 0 12px",
+                    fontSize: "12px",
+                    color: "#9DB0A2",
+                  }}
+                >
+                  Kategori yang ditambah atau dibuang di sini akan terus kemas
+                  kini pada pilihan kategori di bawah.
+                </p>
+
+                <form
+                  onSubmit={handleAddCategory}
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: "8px",
+                    marginBottom: "12px",
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={newCategoryInput}
+                    onChange={(e) => setNewCategoryInput(e.target.value)}
+                    placeholder="Nama kategori baru (cth: Jersey, Hoodie, Cop, Banner)"
+                    className="cetaksu-dark-input"
+                    style={{ flex: "1 1 240px", width: "auto" }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={categoryBusy}
+                    className="cetaksu-btn-green"
+                    style={{ padding: "9px 16px" }}
+                  >
+                    + Tambah Kategori
+                  </button>
+                </form>
+
+                {categoryMsg && (
+                  <p
+                    style={{
+                      margin: "0 0 10px",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      color: "#A7F3D0",
+                    }}
+                  >
+                    {categoryMsg}
+                  </p>
+                )}
+
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                  {categoryDocs.length > 0 ? (
+                    categoryDocs.map((cDoc) => (
+                      <span
+                        key={cDoc.id}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "7px",
+                          background: "#19251E",
+                          border: "1px solid #2A3A30",
+                          borderRadius: "999px",
+                          padding: "5px 12px",
+                          fontSize: "12px",
+                          fontWeight: 700,
+                        }}
+                      >
+                        <span>{cDoc.name}</span>
+                        <button
+                          type="button"
+                          disabled={categoryBusy}
+                          onClick={() => handleRemoveCategory(cDoc)}
+                          aria-label={`Buang kategori ${cDoc.name}`}
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: "#FCA5A5",
+                            cursor: "pointer",
+                            fontWeight: 900,
+                            padding: 0,
+                            lineHeight: 1,
+                          }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))
+                  ) : (
+                    <span style={{ fontSize: "12px", color: "#9DB0A2" }}>
+                      Sedang guna kategori lalai (
+                      {DEFAULT_CATEGORIES.join(", ")}) — tambah kategori baru
+                      untuk simpan ke Firestore.
+                    </span>
+                  )}
+                </div>
+              </div>
+
               <form onSubmit={handleAddProduct} className="cetaksu-panel">
-                <h2 style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 900 }}>
+                <h2
+                  style={{
+                    margin: "0 0 12px",
+                    fontSize: "17px",
+                    fontWeight: 900,
+                  }}
+                >
                   Tambah / Padam Produk & Item Katalog
                 </h2>
 
@@ -1269,7 +1776,7 @@ export default function AdminPage() {
                     onChange={(e) => setCategory(e.target.value)}
                     className="cetaksu-dark-select"
                   >
-                    {ADMIN_CATEGORIES.map((cat) => (
+                    {availableCategoryNames.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>
@@ -1278,11 +1785,17 @@ export default function AdminPage() {
 
                   <select
                     value={listingType}
-                    onChange={(e) => setListingType(e.target.value as ListingType)}
+                    onChange={(e) =>
+                      setListingType(e.target.value as ListingType)
+                    }
                     className="cetaksu-dark-select"
                   >
-                    <option value="sale">Untuk Dijual / Tempah (Masuk Troli)</option>
-                    <option value="catalog_only">Katalog Sahaja (Masa Tertentu / Tiada Jualan)</option>
+                    <option value="sale">
+                      Untuk Dijual / Tempah (Masuk Troli)
+                    </option>
+                    <option value="catalog_only">
+                      Katalog Sahaja (Masa Tertentu / Tiada Jualan)
+                    </option>
                   </select>
 
                   <input
@@ -1291,7 +1804,11 @@ export default function AdminPage() {
                     required={listingType === "sale"}
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    placeholder={listingType === "catalog_only" ? "Harga rujukan (pilihan)" : "Harga (RM)"}
+                    placeholder={
+                      listingType === "catalog_only"
+                        ? "Harga rujukan (pilihan)"
+                        : "Harga (RM)"
+                    }
                     className="cetaksu-dark-input"
                   />
 
@@ -1311,7 +1828,11 @@ export default function AdminPage() {
                     accept="image/*"
                     onChange={(e) => setImageFile(e.target.files?.[0] || null)}
                     className="cetaksu-dark-input"
-                    style={{ gridColumn: "1 / -1", padding: "8px 12px", fontSize: "12px" }}
+                    style={{
+                      gridColumn: "1 / -1",
+                      padding: "8px 12px",
+                      fontSize: "12px",
+                    }}
                   />
 
                   <textarea
@@ -1324,7 +1845,15 @@ export default function AdminPage() {
                   />
 
                   {statusMsg && (
-                    <p style={{ gridColumn: "1 / -1", margin: 0, fontSize: "12px", fontWeight: 700, color: "#A7F3D0" }}>
+                    <p
+                      style={{
+                        gridColumn: "1 / -1",
+                        margin: 0,
+                        fontSize: "12px",
+                        fontWeight: 700,
+                        color: "#A7F3D0",
+                      }}
+                    >
                       {statusMsg}
                     </p>
                   )}
@@ -1333,7 +1862,11 @@ export default function AdminPage() {
                     type="submit"
                     disabled={saving}
                     className="cetaksu-btn-green"
-                    style={{ gridColumn: "1 / -1", padding: "11px 18px", fontSize: "13px" }}
+                    style={{
+                      gridColumn: "1 / -1",
+                      padding: "11px 18px",
+                      fontSize: "13px",
+                    }}
                   >
                     {saving ? "Sedang Muat Naik & Simpan..." : "Simpan Produk"}
                   </button>
@@ -1341,7 +1874,13 @@ export default function AdminPage() {
               </form>
 
               <div className="cetaksu-panel">
-                <h3 style={{ margin: "0 0 12px", fontSize: "16px", fontWeight: 900 }}>
+                <h3
+                  style={{
+                    margin: "0 0 12px",
+                    fontSize: "16px",
+                    fontWeight: 900,
+                  }}
+                >
                   Senarai Produk & Katalog ({products.length})
                 </h3>
                 <div
@@ -1363,18 +1902,40 @@ export default function AdminPage() {
                         flexDirection: "column",
                       }}
                     >
-                      <div style={{ height: "150px", background: "#0E1612", position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <div
+                        style={{
+                          height: "150px",
+                          background: "#0E1612",
+                          position: "relative",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
                         {p.imageUrl ? (
-                          <img src={p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                          <img
+                            src={p.imageUrl}
+                            alt={p.name}
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                            }}
+                          />
                         ) : (
-                          <span style={{ fontSize: "11px", color: "#7C9182" }}>Tiada Gambar</span>
+                          <span style={{ fontSize: "11px", color: "#7C9182" }}>
+                            Tiada Gambar
+                          </span>
                         )}
                         <span
                           style={{
                             position: "absolute",
                             top: "8px",
                             left: "8px",
-                            background: p.listingType === "catalog_only" ? "#1E3A2F" : "#3C4D3E",
+                            background:
+                              p.listingType === "catalog_only"
+                                ? "#1E3A2F"
+                                : "#3C4D3E",
                             color: "#FFFFFF",
                             padding: "2px 8px",
                             borderRadius: "999px",
@@ -1382,24 +1943,66 @@ export default function AdminPage() {
                             fontWeight: 700,
                           }}
                         >
-                          {p.listingType === "catalog_only" ? "Katalog Sahaja" : p.category}
+                          {p.listingType === "catalog_only"
+                            ? "Katalog Sahaja"
+                            : p.category}
                         </span>
                       </div>
-                      <div style={{ padding: "12px", display: "flex", flexDirection: "column", gap: "8px", flex: 1, justifyContent: "space-between" }}>
+                      <div
+                        style={{
+                          padding: "12px",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "8px",
+                          flex: 1,
+                          justifyContent: "space-between",
+                        }}
+                      >
                         <div>
-                          <p style={{ margin: 0, fontWeight: 800, fontSize: "13px" }}>{p.name}</p>
-                          <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#9DB0A2" }}>
+                          <p
+                            style={{
+                              margin: 0,
+                              fontWeight: 800,
+                              fontSize: "13px",
+                            }}
+                          >
+                            {p.name}
+                          </p>
+                          <p
+                            style={{
+                              margin: "2px 0 0",
+                              fontSize: "11px",
+                              color: "#9DB0A2",
+                            }}
+                          >
                             {p.category}
                             {p.periodLabel ? ` • ${p.periodLabel}` : ""}
                           </p>
                         </div>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                          <span style={{ fontWeight: 900, fontSize: "13px", color: "#A7F3D0" }}>
-                            {p.listingType === "catalog_only" && Number(p.price) === 0
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontWeight: 900,
+                              fontSize: "13px",
+                              color: "#A7F3D0",
+                            }}
+                          >
+                            {p.listingType === "catalog_only" &&
+                            Number(p.price) === 0
                               ? "Rujukan Katalog"
                               : `RM ${Number(p.price).toFixed(2)}`}
                           </span>
-                          <button type="button" onClick={() => handleDeleteProduct(p.id)} className="cetaksu-btn-danger">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProduct(p.id)}
+                            className="cetaksu-btn-danger"
+                          >
                             Padam
                           </button>
                         </div>
@@ -1413,7 +2016,9 @@ export default function AdminPage() {
 
           {activeTab === "banners" && (
             <form onSubmit={handleAddBanner} className="cetaksu-panel">
-              <h2 style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 900 }}>
+              <h2
+                style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 900 }}
+              >
                 Iklan / Promosi & Pengurusan Banner
               </h2>
 
@@ -1456,8 +2061,25 @@ export default function AdminPage() {
                   style={{ gridColumn: "1 / -1" }}
                 />
 
-                <div style={{ gridColumn: "1 / -1", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px" }}>
-                  <label style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}>
+                <div
+                  style={{
+                    gridColumn: "1 / -1",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: "12px",
+                  }}
+                >
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
                     <input
                       type="checkbox"
                       checked={noExpiry}
@@ -1483,11 +2105,23 @@ export default function AdminPage() {
                   accept="image/*"
                   onChange={(e) => setBannerFile(e.target.files?.[0] || null)}
                   className="cetaksu-dark-input"
-                  style={{ gridColumn: "1 / -1", padding: "8px 12px", fontSize: "12px" }}
+                  style={{
+                    gridColumn: "1 / -1",
+                    padding: "8px 12px",
+                    fontSize: "12px",
+                  }}
                 />
 
                 {bannerMsg && (
-                  <p style={{ gridColumn: "1 / -1", margin: 0, fontSize: "12px", fontWeight: 700, color: "#A7F3D0" }}>
+                  <p
+                    style={{
+                      gridColumn: "1 / -1",
+                      margin: 0,
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      color: "#A7F3D0",
+                    }}
+                  >
                     {bannerMsg}
                   </p>
                 )}
@@ -1496,14 +2130,27 @@ export default function AdminPage() {
                   type="submit"
                   disabled={savingBanner}
                   className="cetaksu-btn-green"
-                  style={{ gridColumn: "1 / -1", padding: "11px 18px", fontSize: "13px" }}
+                  style={{
+                    gridColumn: "1 / -1",
+                    padding: "11px 18px",
+                    fontSize: "13px",
+                  }}
                 >
                   {savingBanner ? "Menyimpan Banner..." : "Simpan Banner"}
                 </button>
               </div>
 
               {banners.length > 0 && (
-                <div style={{ marginTop: "20px", borderTop: "1px solid #2A3A30", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                <div
+                  style={{
+                    marginTop: "20px",
+                    borderTop: "1px solid #2A3A30",
+                    paddingTop: "14px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "10px",
+                  }}
+                >
                   {banners.map((b) => {
                     const expired = isBannerExpired(b.expiresAt);
                     const liveOnStore = b.active && !expired;
@@ -1516,22 +2163,45 @@ export default function AdminPage() {
                           alignItems: "center",
                           justifyContent: "space-between",
                           gap: "10px",
-                          border: liveOnStore ? "1px solid #6E8F72" : "1px solid #2A3A30",
+                          border: liveOnStore
+                            ? "1px solid #6E8F72"
+                            : "1px solid #2A3A30",
                           borderRadius: "12px",
                           padding: "12px 14px",
-                          background: liveOnStore ? "rgba(60, 77, 62, 0.35)" : "#19251E",
+                          background: liveOnStore
+                            ? "rgba(60, 77, 62, 0.35)"
+                            : "#19251E",
                         }}
                       >
                         <div>
-                          <p style={{ margin: 0, fontWeight: 800, fontSize: "13px" }}>
+                          <p
+                            style={{
+                              margin: 0,
+                              fontWeight: 800,
+                              fontSize: "13px",
+                            }}
+                          >
                             {b.title}{" "}
-                            <span style={{ fontSize: "11px", color: liveOnStore ? "#A7F3D0" : "#9DB0A2" }}>
+                            <span
+                              style={{
+                                fontSize: "11px",
+                                color: liveOnStore ? "#A7F3D0" : "#9DB0A2",
+                              }}
+                            >
                               • {getBannerStatusLabel(b)}
                             </span>
                           </p>
-                          <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#9DB0A2" }}>
+                          <p
+                            style={{
+                              margin: "2px 0 0",
+                              fontSize: "11px",
+                              color: "#9DB0A2",
+                            }}
+                          >
                             {b.expiresAt
-                              ? `Auto tamat: ${new Date(b.expiresAt).toLocaleString("ms-MY")}`
+                              ? `Auto tamat: ${new Date(
+                                  b.expiresAt
+                                ).toLocaleString("ms-MY")}`
                               : "Auto tamat: Tiada (ikut suis manual)"}
                           </p>
                         </div>
@@ -1539,12 +2209,18 @@ export default function AdminPage() {
                           <button
                             type="button"
                             onClick={() => handleToggleBannerManual(b)}
-                            className={b.active ? "cetaksu-btn-green" : "cetaksu-btn-ghost"}
+                            className={
+                              b.active ? "cetaksu-btn-green" : "cetaksu-btn-ghost"
+                            }
                             style={{ padding: "7px 12px" }}
                           >
                             {b.active ? "Matikan Manual" : "Aktifkan Manual"}
                           </button>
-                          <button type="button" onClick={() => handleDeleteBanner(b.id)} className="cetaksu-btn-danger">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBanner(b.id)}
+                            className="cetaksu-btn-danger"
+                          >
                             Padam
                           </button>
                         </div>
@@ -1558,21 +2234,54 @@ export default function AdminPage() {
 
           {activeTab === "production" && (
             <div className="cetaksu-panel">
-              <h2 style={{ margin: "0 0 8px", fontSize: "17px", fontWeight: 900 }}>
-                Produksi & Cetak (Sublimation, Merchandise, Sulaman, DTF & Silkscreen)
+              <h2
+                style={{ margin: "0 0 8px", fontSize: "17px", fontWeight: 900 }}
+              >
+                Produksi & Cetak (Sublimation, Merchandise, Sulaman, DTF &
+                Silkscreen)
               </h2>
-              <p style={{ margin: "0 0 14px", fontSize: "12px", color: "#9DB0A2" }}>
+              <p
+                style={{
+                  margin: "0 0 14px",
+                  fontSize: "12px",
+                  color: "#9DB0A2",
+                }}
+              >
                 Rujukan perkhidmatan cetakan & produk yang ditawarkan di kedai.
               </p>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                  gap: "12px",
+                }}
+              >
                 {[
-                  { title: "Sublimation", desc: "Baju & jersi sublimasi warna penuh" },
-                  { title: "Merchandise", desc: "Item promosi & cenderamata kedai" },
+                  {
+                    title: "Sublimation",
+                    desc: "Baju & jersi sublimasi warna penuh",
+                  },
+                  {
+                    title: "Merchandise",
+                    desc: "Item promosi & cenderamata kedai",
+                  },
                   { title: "Sulaman", desc: "Sulaman logo & nama kemas" },
                 ].map((m) => (
                   <div key={m.title} className="cetaksu-kpi">
-                    <p style={{ margin: 0, fontWeight: 900, fontSize: "14px" }}>{m.title}</p>
-                    <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#9DB0A2" }}>{m.desc}</p>
+                    <p
+                      style={{ margin: 0, fontWeight: 900, fontSize: "14px" }}
+                    >
+                      {m.title}
+                    </p>
+                    <p
+                      style={{
+                        margin: "4px 0 0",
+                        fontSize: "12px",
+                        color: "#9DB0A2",
+                      }}
+                    >
+                      {m.desc}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -1581,28 +2290,89 @@ export default function AdminPage() {
 
           {activeTab === "sales" && (
             <div className="cetaksu-panel">
-              <h2 style={{ margin: "0 0 8px", fontSize: "17px", fontWeight: 900 }}>
+              <h2
+                style={{ margin: "0 0 8px", fontSize: "17px", fontWeight: 900 }}
+              >
                 Laporan Jualan
               </h2>
-              <p style={{ margin: "0 0 14px", fontSize: "12px", color: "#9DB0A2" }}>
-                Ringkasan nilai pesanan daripada koleksi <strong>orders</strong> Firestore.
+              <p
+                style={{
+                  margin: "0 0 14px",
+                  fontSize: "12px",
+                  color: "#9DB0A2",
+                }}
+              >
+                Ringkasan nilai pesanan daripada koleksi <strong>orders</strong>{" "}
+                Firestore.
               </p>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                  gap: "12px",
+                }}
+              >
                 <div className="cetaksu-kpi">
-                  <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>JUMLAH JUALAN BERSIH</p>
-                  <p style={{ margin: "6px 0 0", fontSize: "22px", fontWeight: 900, color: "#A7F3D0" }}>
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      color: "#9DB0A2",
+                    }}
+                  >
+                    JUMLAH JUALAN BERSIH
+                  </p>
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: "22px",
+                      fontWeight: 900,
+                      color: "#A7F3D0",
+                    }}
+                  >
                     RM {totalSalesAmount.toFixed(2)}
                   </p>
                 </div>
                 <div className="cetaksu-kpi">
-                  <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>ORDER SIAP</p>
-                  <p style={{ margin: "6px 0 0", fontSize: "22px", fontWeight: 900 }}>
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      color: "#9DB0A2",
+                    }}
+                  >
+                    ORDER SIAP
+                  </p>
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: "22px",
+                      fontWeight: 900,
+                    }}
+                  >
                     {readyOrdersCount}
                   </p>
                 </div>
                 <div className="cetaksu-kpi">
-                  <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>JUMLAH REKOD</p>
-                  <p style={{ margin: "6px 0 0", fontSize: "22px", fontWeight: 900 }}>
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      color: "#9DB0A2",
+                    }}
+                  >
+                    JUMLAH REKOD
+                  </p>
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: "22px",
+                      fontWeight: 900,
+                    }}
+                  >
                     {orders.length}
                   </p>
                 </div>
@@ -1614,14 +2384,20 @@ export default function AdminPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                setSettingsSavedMsg("Tetapan kedai dikemas kini untuk sesi semasa.");
+                setSettingsSavedMsg(
+                  "Tetapan kedai dikemas kini untuk sesi semasa."
+                );
               }}
               className="cetaksu-panel"
             >
-              <h2 style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 900 }}>
+              <h2
+                style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 900 }}
+              >
                 Tetapan Kedai — Profil, Waktu Operasi & Notis
               </h2>
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <div
+                style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+              >
                 <input
                   type="text"
                   value={shopPhone}
@@ -1644,11 +2420,22 @@ export default function AdminPage() {
                   className="cetaksu-dark-textarea"
                 />
                 {settingsSavedMsg && (
-                  <p style={{ margin: 0, fontSize: "12px", fontWeight: 700, color: "#A7F3D0" }}>
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      color: "#A7F3D0",
+                    }}
+                  >
                     {settingsSavedMsg}
                   </p>
                 )}
-                <button type="submit" className="cetaksu-btn-green" style={{ padding: "10px 16px", width: "fit-content" }}>
+                <button
+                  type="submit"
+                  className="cetaksu-btn-green"
+                  style={{ padding: "10px 16px", width: "fit-content" }}
+                >
                   Simpan Tetapan
                 </button>
               </div>
@@ -1668,9 +2455,20 @@ export default function AdminPage() {
           }}
         >
           <div className="cetaksu-panel">
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
-              <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>Katalog & Produk Kedai</h3>
-              <span style={{ fontSize: "11px", color: "#9DB0A2", fontWeight: 700 }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: "10px",
+              }}
+            >
+              <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>
+                Katalog & Produk Kedai
+              </h3>
+              <span
+                style={{ fontSize: "11px", color: "#9DB0A2", fontWeight: 700 }}
+              >
                 {products.length} item
               </span>
             </div>
@@ -1678,7 +2476,9 @@ export default function AdminPage() {
               Info: {shopHours} • Tel: {shopPhone}
             </p>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <div
+              style={{ display: "flex", flexDirection: "column", gap: "8px" }}
+            >
               {products.length === 0 ? (
                 <p style={{ margin: 0, fontSize: "12px", color: "#7C9182" }}>
                   Belum ada produk dalam katalog.
@@ -1699,10 +2499,25 @@ export default function AdminPage() {
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
-                      <p style={{ margin: 0, fontSize: "12px", fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      <p
+                        style={{
+                          margin: 0,
+                          fontSize: "12px",
+                          fontWeight: 800,
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
                         {p.name}
                       </p>
-                      <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#9DB0A2" }}>
+                      <p
+                        style={{
+                          margin: "2px 0 0",
+                          fontSize: "11px",
+                          color: "#9DB0A2",
+                        }}
+                      >
                         {p.category} •{" "}
                         {p.listingType === "catalog_only"
                           ? "Katalog Sahaja"
@@ -1738,16 +2553,27 @@ export default function AdminPage() {
           </div>
 
           <div className="cetaksu-panel">
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: "10px",
+              }}
+            >
               <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>
                 Urus Iklan / Banner Promosi
               </h3>
-              <span style={{ fontSize: "11px", color: "#A7F3D0", fontWeight: 700 }}>
+              <span
+                style={{ fontSize: "11px", color: "#A7F3D0", fontWeight: 700 }}
+              >
                 {activeBannersCount} aktif
               </span>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <div
+              style={{ display: "flex", flexDirection: "column", gap: "8px" }}
+            >
               {banners.length === 0 ? (
                 <p style={{ margin: 0, fontSize: "12px", color: "#7C9182" }}>
                   Tiada banner tersimpan.
@@ -1770,18 +2596,39 @@ export default function AdminPage() {
                       }}
                     >
                       <div style={{ minWidth: 0 }}>
-                        <p style={{ margin: 0, fontSize: "12px", fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        <p
+                          style={{
+                            margin: 0,
+                            fontSize: "12px",
+                            fontWeight: 800,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
                           {b.title}
                         </p>
-                        <p style={{ margin: "2px 0 0", fontSize: "10px", color: isLive ? "#A7F3D0" : "#9DB0A2" }}>
+                        <p
+                          style={{
+                            margin: "2px 0 0",
+                            fontSize: "10px",
+                            color: isLive ? "#A7F3D0" : "#9DB0A2",
+                          }}
+                        >
                           {isLive ? "Aktif di web" : "Tidak aktif"}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleToggleBannerManual(b)}
-                        className={b.active ? "cetaksu-btn-green" : "cetaksu-btn-ghost"}
-                        style={{ padding: "5px 9px", fontSize: "10px", flexShrink: 0 }}
+                        className={
+                          b.active ? "cetaksu-btn-green" : "cetaksu-btn-ghost"
+                        }
+                        style={{
+                          padding: "5px 9px",
+                          fontSize: "10px",
+                          flexShrink: 0,
+                        }}
                       >
                         {b.active ? "Matikan" : "Aktifkan"}
                       </button>
