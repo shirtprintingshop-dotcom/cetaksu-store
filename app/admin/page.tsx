@@ -167,6 +167,8 @@ export default function AdminPage() {
   const [newCategoryInput, setNewCategoryInput] = useState("");
   const [categoryBusy, setCategoryBusy] = useState(false);
   const [categoryMsg, setCategoryMsg] = useState("");
+  const [draggedCatId, setDraggedCatId] = useState<string | null>(null);
+  const [dragOverCatId, setDragOverCatId] = useState<string | null>(null);
 
   // State Banner Iklan
   const [banners, setBanners] = useState<BannerItem[]>([]);
@@ -278,7 +280,7 @@ export default function AdminPage() {
       }
 
       setCategoryMsg(
-        "Kategori lalai dimuatkan mengikut urutan. Gunakan butang ↑ dan ↓ untuk susun mana duduk awal atau akhir."
+        "Kategori lalai dimuatkan. Anda kini boleh tarik (drag) mana-mana kategori ke posisi yang dimahukan."
       );
     } catch (err) {
       setCategoryMsg(
@@ -344,27 +346,22 @@ export default function AdminPage() {
     }
   };
 
-  const handleMoveCategory = async (index: number, direction: "up" | "down") => {
-    const swapIndex = direction === "up" ? index - 1 : index + 1;
-    if (swapIndex < 0 || swapIndex >= categoryDocs.length) return;
-
-    setCategoryMsg("");
+  const persistCategoryOrder = async (
+    nextList: CategoryDoc[],
+    movedName?: string
+  ) => {
+    const normalized = nextList.map((item, idx) => ({ ...item, order: idx }));
+    setCategoryDocs(normalized);
     setCategoryBusy(true);
     try {
-      const reordered = [...categoryDocs];
-      const temp = reordered[index];
-      reordered[index] = reordered[swapIndex];
-      reordered[swapIndex] = temp;
-
       await Promise.all(
-        reordered.map((item, idx) =>
+        normalized.map((item, idx) =>
           updateDoc(doc(db, "categories", item.id), { order: idx })
         )
       );
-
-      setCategoryMsg(
-        `Susunan "${reordered[swapIndex].name}" telah dikemas kini.`
-      );
+      if (movedName) {
+        setCategoryMsg(`Susunan "${movedName}" telah dikemas kini.`);
+      }
     } catch (err) {
       setCategoryMsg(
         err instanceof Error ? err.message : "Gagal mengemas kini susunan."
@@ -374,23 +371,52 @@ export default function AdminPage() {
     }
   };
 
+  const handleMoveCategory = async (index: number, direction: "up" | "down") => {
+    const swapIndex = direction === "up" ? index - 1 : index + 1;
+    if (swapIndex < 0 || swapIndex >= categoryDocs.length) return;
+
+    setCategoryMsg("");
+    const reordered = [...categoryDocs];
+    const temp = reordered[index];
+    reordered[index] = reordered[swapIndex];
+    reordered[swapIndex] = temp;
+
+    await persistCategoryOrder(reordered, reordered[swapIndex].name);
+  };
+
+  const handleDropCategory = async (targetCatId: string) => {
+    setDragOverCatId(null);
+    if (!draggedCatId || draggedCatId === targetCatId) {
+      setDraggedCatId(null);
+      return;
+    }
+
+    const fromIndex = categoryDocs.findIndex((c) => c.id === draggedCatId);
+    const toIndex = categoryDocs.findIndex((c) => c.id === targetCatId);
+    setDraggedCatId(null);
+
+    if (fromIndex === -1 || toIndex === -1) return;
+
+    setCategoryMsg("");
+    const updated = [...categoryDocs];
+    const [movedItem] = updated.splice(fromIndex, 1);
+    updated.splice(toIndex, 0, movedItem);
+
+    await persistCategoryOrder(updated, movedItem.name);
+  };
+
   const handleRemoveCategory = async (catDoc: CategoryDoc) => {
     setCategoryMsg("");
     setCategoryBusy(true);
     try {
       await deleteDoc(doc(db, "categories", catDoc.id));
       const remaining = categoryDocs.filter((c) => c.id !== catDoc.id);
-      await Promise.all(
-        remaining.map((item, idx) =>
-          updateDoc(doc(db, "categories", item.id), { order: idx })
-        )
-      );
+      await persistCategoryOrder(remaining);
       setCategoryMsg(`Kategori "${catDoc.name}" telah dibuang.`);
     } catch (err) {
       setCategoryMsg(
         err instanceof Error ? err.message : "Gagal membuang kategori."
       );
-    } finally {
       setCategoryBusy(false);
     }
   };
@@ -932,6 +958,225 @@ export default function AdminPage() {
         </button>
       </div>
     </form>
+  );
+
+  const renderCategoryManagerCard = () => (
+    <div className="cetaksu-panel">
+      <h2 style={{ margin: "0 0 4px", fontSize: "16px", fontWeight: 900 }}>
+        Susun, Tambah &amp; Buang Kategori Produk &amp; Katalog
+      </h2>
+      <p style={{ margin: "0 0 12px", fontSize: "12px", color: "#9DB0A2" }}>
+        Tarik (drag) mana-mana kategori ke posisi yang dimahukan — susunan ini
+        kekal dalam Firestore dan tidak berubah bila produk baru ditambah.
+      </p>
+
+      <form
+        onSubmit={handleAddCategory}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "8px",
+          marginBottom: "12px",
+        }}
+      >
+        <input
+          type="text"
+          value={newCategoryInput}
+          onChange={(e) => setNewCategoryInput(e.target.value)}
+          placeholder="Nama kategori baru (cth: Jersey, Hoodie, Cop, Banner)"
+          className="cetaksu-dark-input"
+          style={{ flex: "1 1 220px", width: "auto" }}
+        />
+        <button
+          type="submit"
+          disabled={categoryBusy}
+          className="cetaksu-btn-green"
+          style={{ padding: "9px 16px" }}
+        >
+          + Tambah Kategori
+        </button>
+        {categoryDocs.length === 0 && (
+          <button
+            type="button"
+            disabled={categoryBusy}
+            onClick={handleSeedDefaultCategories}
+            className="cetaksu-btn-ghost"
+            style={{ padding: "9px 14px" }}
+          >
+            Aktifkan Susunan &amp; Buang Untuk Semua
+          </button>
+        )}
+      </form>
+
+      {categoryMsg && (
+        <p
+          style={{
+            margin: "0 0 10px",
+            fontSize: "12px",
+            fontWeight: 700,
+            color: "#A7F3D0",
+          }}
+        >
+          {categoryMsg}
+        </p>
+      )}
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+        {categoryDocs.length > 0 ? (
+          categoryDocs.map((cDoc, idx) => {
+            const isDragging = draggedCatId === cDoc.id;
+            const isDragOver = dragOverCatId === cDoc.id && !isDragging;
+            return (
+              <span
+                key={cDoc.id}
+                draggable={!categoryBusy}
+                onDragStart={() => setDraggedCatId(cDoc.id)}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragOverCatId !== cDoc.id) {
+                    setDragOverCatId(cDoc.id);
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOverCatId === cDoc.id) {
+                    setDragOverCatId(null);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleDropCategory(cDoc.id);
+                }}
+                onDragEnd={() => {
+                  setDraggedCatId(null);
+                  setDragOverCatId(null);
+                }}
+                title="Tarik (drag) untuk susun posisi kategori"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  background: isDragging ? "#25362B" : "#19251E",
+                  border: isDragOver
+                    ? "1px dashed #A7F3D0"
+                    : isDragging
+                    ? "1px solid #6E8F72"
+                    : "1px solid #2A3A30",
+                  opacity: isDragging ? 0.65 : 1,
+                  borderRadius: "999px",
+                  padding: "6px 11px",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  cursor: categoryBusy ? "not-allowed" : "grab",
+                  userSelect: "none",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: "11px",
+                    color: "#7EA383",
+                    fontWeight: 900,
+                  }}
+                >
+                  ⋮⋮
+                </span>
+                <span
+                  style={{
+                    fontSize: "10px",
+                    color: "#9DB0A2",
+                    fontWeight: 800,
+                  }}
+                >
+                  {idx + 1}.
+                </span>
+                <span>{cDoc.name}</span>
+                <button
+                  type="button"
+                  disabled={categoryBusy || idx === 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleMoveCategory(idx, "up");
+                  }}
+                  aria-label={`Gerakkan ${cDoc.name} ke atas`}
+                  title="Naik ke atas"
+                  style={{
+                    background: "#223228",
+                    border: "1px solid #354A3D",
+                    borderRadius: "6px",
+                    color: "#E8F5E9",
+                    cursor:
+                      categoryBusy || idx === 0 ? "not-allowed" : "pointer",
+                    opacity: categoryBusy || idx === 0 ? 0.35 : 1,
+                    fontSize: "10px",
+                    fontWeight: 900,
+                    padding: "1px 5px",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  disabled={categoryBusy || idx === categoryDocs.length - 1}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleMoveCategory(idx, "down");
+                  }}
+                  aria-label={`Gerakkan ${cDoc.name} ke bawah`}
+                  title="Turun ke bawah"
+                  style={{
+                    background: "#223228",
+                    border: "1px solid #354A3D",
+                    borderRadius: "6px",
+                    color: "#E8F5E9",
+                    cursor:
+                      categoryBusy || idx === categoryDocs.length - 1
+                        ? "not-allowed"
+                        : "pointer",
+                    opacity:
+                      categoryBusy || idx === categoryDocs.length - 1
+                        ? 0.35
+                        : 1,
+                    fontSize: "10px",
+                    fontWeight: 900,
+                    padding: "1px 5px",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  disabled={categoryBusy}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRemoveCategory(cDoc);
+                  }}
+                  aria-label={`Buang kategori ${cDoc.name}`}
+                  title="Buang kategori"
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    color: "#FCA5A5",
+                    cursor: categoryBusy ? "not-allowed" : "pointer",
+                    fontWeight: 900,
+                    padding: "0 2px",
+                    lineHeight: 1,
+                  }}
+                >
+                  ×
+                </button>
+              </span>
+            );
+          })
+        ) : (
+          <span style={{ fontSize: "12px", color: "#9DB0A2" }}>
+            Sedang guna kategori lalai ({DEFAULT_CATEGORIES.join(", ")}) — tekan
+            &quot;Aktifkan Susunan &amp; Buang Untuk Semua&quot; atau tambah
+            kategori baru.
+          </span>
+        )}
+      </div>
+    </div>
   );
 
   if (loadingAuth) {
@@ -1864,340 +2109,156 @@ export default function AdminPage() {
           )}
 
           {activeTab === "products" && (
-            <div
-              style={{ display: "flex", flexDirection: "column", gap: "16px" }}
-            >
-              {/* SUSUN / TAMBAH / BUANG KATEGORI PRODUK & KATALOG */}
-              <div className="cetaksu-panel">
-                <h2
-                  style={{ margin: "0 0 4px", fontSize: "16px", fontWeight: 900 }}
+            <div className="cetaksu-panel">
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "10px",
+                  marginBottom: "12px",
+                }}
+              >
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 900 }}>
+                  Senarai Produk &amp; Katalog ({products.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("production")}
+                  className="cetaksu-btn-green"
+                  style={{ padding: "7px 13px" }}
                 >
-                  Susun, Tambah &amp; Buang Kategori Produk &amp; Katalog
-                </h2>
-                <p
-                  style={{
-                    margin: "0 0 12px",
-                    fontSize: "12px",
-                    color: "#9DB0A2",
-                  }}
-                >
-                  Guna butang ↑ dan ↓ untuk tentukan kategori mana duduk paling
-                  awal (atas) atau akhir (bawah). Susunan ini kekal dan tidak
-                  berubah bila ada produk baru ditambah.
-                </p>
+                  + Tambah Produk &amp; Susun Kategori
+                </button>
+              </div>
 
-                <form
-                  onSubmit={handleAddCategory}
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: "8px",
-                    marginBottom: "12px",
-                  }}
-                >
-                  <input
-                    type="text"
-                    value={newCategoryInput}
-                    onChange={(e) => setNewCategoryInput(e.target.value)}
-                    placeholder="Nama kategori baru (cth: Jersey, Hoodie, Cop, Banner)"
-                    className="cetaksu-dark-input"
-                    style={{ flex: "1 1 220px", width: "auto" }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={categoryBusy}
-                    className="cetaksu-btn-green"
-                    style={{ padding: "9px 16px" }}
-                  >
-                    + Tambah Kategori
-                  </button>
-                  {categoryDocs.length === 0 && (
-                    <button
-                      type="button"
-                      disabled={categoryBusy}
-                      onClick={handleSeedDefaultCategories}
-                      className="cetaksu-btn-ghost"
-                      style={{ padding: "9px 14px" }}
-                    >
-                      Aktifkan Susunan &amp; Buang Untuk Semua
-                    </button>
-                  )}
-                </form>
-
-                {categoryMsg && (
-                  <p
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
+                  gap: "12px",
+                }}
+              >
+                {products.map((p) => (
+                  <div
+                    key={p.id}
                     style={{
-                      margin: "0 0 10px",
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      color: "#A7F3D0",
+                      background: "#19251E",
+                      border: "1px solid #2A3A30",
+                      borderRadius: "12px",
+                      overflow: "hidden",
+                      display: "flex",
+                      flexDirection: "column",
                     }}
                   >
-                    {categoryMsg}
-                  </p>
-                )}
-
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                  {categoryDocs.length > 0 ? (
-                    categoryDocs.map((cDoc, idx) => (
+                    <div
+                      style={{
+                        height: "150px",
+                        background: "#0E1612",
+                        position: "relative",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {p.imageUrl ? (
+                        <img
+                          src={p.imageUrl}
+                          alt={p.name}
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "cover",
+                          }}
+                        />
+                      ) : (
+                        <span style={{ fontSize: "11px", color: "#7C9182" }}>
+                          Tiada Gambar
+                        </span>
+                      )}
                       <span
-                        key={cDoc.id}
                         style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "5px",
-                          background: "#19251E",
-                          border: "1px solid #2A3A30",
+                          position: "absolute",
+                          top: "8px",
+                          left: "8px",
+                          background:
+                            p.listingType === "catalog_only"
+                              ? "#1E3A2F"
+                              : "#3C4D3E",
+                          color: "#FFFFFF",
+                          padding: "2px 8px",
                           borderRadius: "999px",
-                          padding: "5px 10px",
-                          fontSize: "12px",
+                          fontSize: "10px",
                           fontWeight: 700,
                         }}
                       >
-                        <span
-                          style={{
-                            fontSize: "10px",
-                            color: "#9DB0A2",
-                            fontWeight: 800,
-                          }}
-                        >
-                          {idx + 1}.
-                        </span>
-                        <span>{cDoc.name}</span>
-                        <button
-                          type="button"
-                          disabled={categoryBusy || idx === 0}
-                          onClick={() => handleMoveCategory(idx, "up")}
-                          aria-label={`Gerakkan ${cDoc.name} ke atas`}
-                          title="Naik ke atas"
-                          style={{
-                            background: "#223228",
-                            border: "1px solid #354A3D",
-                            borderRadius: "6px",
-                            color: "#E8F5E9",
-                            cursor:
-                              categoryBusy || idx === 0
-                                ? "not-allowed"
-                                : "pointer",
-                            opacity: categoryBusy || idx === 0 ? 0.35 : 1,
-                            fontSize: "10px",
-                            fontWeight: 900,
-                            padding: "1px 5px",
-                            lineHeight: 1.2,
-                          }}
-                        >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          disabled={
-                            categoryBusy || idx === categoryDocs.length - 1
-                          }
-                          onClick={() => handleMoveCategory(idx, "down")}
-                          aria-label={`Gerakkan ${cDoc.name} ke bawah`}
-                          title="Turun ke bawah"
-                          style={{
-                            background: "#223228",
-                            border: "1px solid #354A3D",
-                            borderRadius: "6px",
-                            color: "#E8F5E9",
-                            cursor:
-                              categoryBusy || idx === categoryDocs.length - 1
-                                ? "not-allowed"
-                                : "pointer",
-                            opacity:
-                              categoryBusy || idx === categoryDocs.length - 1
-                                ? 0.35
-                                : 1,
-                            fontSize: "10px",
-                            fontWeight: 900,
-                            padding: "1px 5px",
-                            lineHeight: 1.2,
-                          }}
-                        >
-                          ↓
-                        </button>
-                        <button
-                          type="button"
-                          disabled={categoryBusy}
-                          onClick={() => handleRemoveCategory(cDoc)}
-                          aria-label={`Buang kategori ${cDoc.name}`}
-                          title="Buang kategori"
-                          style={{
-                            background: "transparent",
-                            border: "none",
-                            color: "#FCA5A5",
-                            cursor: categoryBusy ? "not-allowed" : "pointer",
-                            fontWeight: 900,
-                            padding: "0 2px",
-                            lineHeight: 1,
-                          }}
-                        >
-                          ×
-                        </button>
+                        {p.listingType === "catalog_only"
+                          ? "Katalog Sahaja"
+                          : p.category}
                       </span>
-                    ))
-                  ) : (
-                    <span style={{ fontSize: "12px", color: "#9DB0A2" }}>
-                      Sedang guna kategori lalai ({DEFAULT_CATEGORIES.join(", ")})
-                      — tekan &quot;Aktifkan Susunan &amp; Buang Untuk
-                      Semua&quot; atau tambah kategori baru.
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="cetaksu-panel">
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "10px",
-                    marginBottom: "12px",
-                  }}
-                >
-                  <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 900 }}>
-                    Senarai Produk &amp; Katalog ({products.length})
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("production")}
-                    className="cetaksu-btn-green"
-                    style={{ padding: "7px 13px" }}
-                  >
-                    + Tambah Produk (Produksi &amp; Cetak)
-                  </button>
-                </div>
-
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-                    gap: "12px",
-                  }}
-                >
-                  {products.map((p) => (
+                    </div>
                     <div
-                      key={p.id}
                       style={{
-                        background: "#19251E",
-                        border: "1px solid #2A3A30",
-                        borderRadius: "12px",
-                        overflow: "hidden",
+                        padding: "12px",
                         display: "flex",
                         flexDirection: "column",
+                        gap: "8px",
+                        flex: 1,
+                        justifyContent: "space-between",
                       }}
                     >
-                      <div
-                        style={{
-                          height: "150px",
-                          background: "#0E1612",
-                          position: "relative",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        {p.imageUrl ? (
-                          <img
-                            src={p.imageUrl}
-                            alt={p.name}
-                            style={{
-                              width: "100%",
-                              height: "100%",
-                              objectFit: "cover",
-                            }}
-                          />
-                        ) : (
-                          <span style={{ fontSize: "11px", color: "#7C9182" }}>
-                            Tiada Gambar
-                          </span>
-                        )}
-                        <span
+                      <div>
+                        <p
                           style={{
-                            position: "absolute",
-                            top: "8px",
-                            left: "8px",
-                            background:
-                              p.listingType === "catalog_only"
-                                ? "#1E3A2F"
-                                : "#3C4D3E",
-                            color: "#FFFFFF",
-                            padding: "2px 8px",
-                            borderRadius: "999px",
-                            fontSize: "10px",
-                            fontWeight: 700,
+                            margin: 0,
+                            fontWeight: 800,
+                            fontSize: "13px",
                           }}
                         >
-                          {p.listingType === "catalog_only"
-                            ? "Katalog Sahaja"
-                            : p.category}
-                        </span>
+                          {p.name}
+                        </p>
+                        <p
+                          style={{
+                            margin: "2px 0 0",
+                            fontSize: "11px",
+                            color: "#9DB0A2",
+                          }}
+                        >
+                          {p.category}
+                          {p.periodLabel ? ` • ${p.periodLabel}` : ""}
+                        </p>
                       </div>
                       <div
                         style={{
-                          padding: "12px",
                           display: "flex",
-                          flexDirection: "column",
-                          gap: "8px",
-                          flex: 1,
+                          alignItems: "center",
                           justifyContent: "space-between",
                         }}
                       >
-                        <div>
-                          <p
-                            style={{
-                              margin: 0,
-                              fontWeight: 800,
-                              fontSize: "13px",
-                            }}
-                          >
-                            {p.name}
-                          </p>
-                          <p
-                            style={{
-                              margin: "2px 0 0",
-                              fontSize: "11px",
-                              color: "#9DB0A2",
-                            }}
-                          >
-                            {p.category}
-                            {p.periodLabel ? ` • ${p.periodLabel}` : ""}
-                          </p>
-                        </div>
-                        <div
+                        <span
                           style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
+                            fontWeight: 900,
+                            fontSize: "13px",
+                            color: "#A7F3D0",
                           }}
                         >
-                          <span
-                            style={{
-                              fontWeight: 900,
-                              fontSize: "13px",
-                              color: "#A7F3D0",
-                            }}
-                          >
-                            {p.listingType === "catalog_only" &&
-                            Number(p.price) === 0
-                              ? "Rujukan Katalog"
-                              : `RM ${Number(p.price).toFixed(2)}`}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProduct(p.id)}
-                            className="cetaksu-btn-danger"
-                          >
-                            Padam
-                          </button>
-                        </div>
+                          {p.listingType === "catalog_only" &&
+                          Number(p.price) === 0
+                            ? "Rujukan Katalog"
+                            : `RM ${Number(p.price).toFixed(2)}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteProduct(p.id)}
+                          className="cetaksu-btn-danger"
+                        >
+                          Padam
+                        </button>
                       </div>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -2425,6 +2486,8 @@ export default function AdminPage() {
               style={{ display: "flex", flexDirection: "column", gap: "16px" }}
             >
               {renderAddProductForm()}
+
+              {renderCategoryManagerCard()}
 
               <div className="cetaksu-panel">
                 <h3
