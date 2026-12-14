@@ -647,68 +647,76 @@ export default function HomePage() {
 
         {/* HERO BANNER */}
         <section
-          className="cetaksu-hero"
-          style={{
-            backgroundImage: activeBanner.imageUrl
-              ? `linear-gradient(125deg, rgba(17,19,18,0.88) 0%, rgba(60,77,62,0.78) 100%), url("${activeBanner.imageUrl}")`
-              : "linear-gradient(130deg, #111312 0%, #19221C 50%, #3C4D3E 100%)",
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-            border: "1px solid rgba(255, 255, 255, 0.16)",
-            boxShadow: "0 18px 36px rgba(0, 0, 0, 0.3)",
-          }}
-        >
-          <div className="cetaksu-hero-content">
-            <span
-              className="cetaksu-hero-tag"
-              style={{
-                background: "#FFFFFF",
-                color: "#111312",
-                fontWeight: 900,
-              }}
-            >
-              {activeBanner.tag}
-            </span>
-            <h1 className="cetaksu-hero-title" style={{ color: "#FFFFFF" }}>
-              {activeBanner.title}
-            </h1>
-            <p className="cetaksu-hero-sub" style={{ color: "#DCE4DE" }}>
-              {activeBanner.subtitle}
-            </p>
+  className="cetaksu-hero"
+  style={{
+    backgroundImage: activeBanner.imageUrl
+      ? `url("${activeBanner.imageUrl}")`
+      : "linear-gradient(130deg, #111312 0%, #19221C 50%, #3C4D3E 100%)",
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+    border: "1px solid rgba(255, 255, 255, 0.18)",
+    boxShadow: "0 18px 36px rgba(0, 0, 0, 0.28)",
+  }}
+>
+  <div
+    className="cetaksu-hero-content"
+    style={{
+      background: "rgba(17, 19, 18, 0.72)",
+      padding: "20px 24px",
+      borderRadius: "16px",
+      maxWidth: "460px",
+    }}
+  >
+    <span
+      className="cetaksu-hero-tag"
+      style={{
+        background: "#FFFFFF",
+        color: "#111312",
+        fontWeight: 900,
+      }}
+    >
+      {activeBanner.tag}
+    </span>
+    <h1 className="cetaksu-hero-title" style={{ color: "#FFFFFF" }}>
+      {activeBanner.title}
+    </h1>
+    <p className="cetaksu-hero-sub" style={{ color: "#E6EFE8" }}>
+      {activeBanner.subtitle}
+    </p>
 
-            <div className="cetaksu-hero-actions">
-              <a
-                href="#menu-produk"
-                className="bal-btn-white"
-                style={{ padding: "11px 20px", fontSize: "13px" }}
-              >
-                <span>{activeBanner.ctaText}</span>
-                <ArrowRight size={15} />
-              </a>
-              <a
-                href="#katalog-sahaja"
-                className="bal-btn-green"
-                style={{ padding: "11px 18px", fontSize: "13px", textDecoration: "none" }}
-              >
-                Katalog Sahaja
-              </a>
-            </div>
-          </div>
+    <div className="cetaksu-hero-actions">
+      <a
+        href="#katalog"
+        className="bal-btn-white"
+        style={{ padding: "11px 20px", fontSize: "13px" }}
+      >
+        <span>{activeBanner.ctaText}</span>
+        <ArrowRight size={15} />
+      </a>
+      <a
+        href="/katalog"
+        className="bal-btn-green"
+        style={{ padding: "11px 18px", fontSize: "13px", textDecoration: "none" }}
+      >
+        Katalog Sahaja
+      </a>
+    </div>
+  </div>
 
-          {banners.length > 1 && (
-            <div className="cetaksu-dots">
-              {banners.map((b, idx) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  aria-label={`Banner ${idx + 1}`}
-                  onClick={() => setSlideIndex(idx)}
-                  className={`cetaksu-dot ${slideIndex === idx ? "active" : ""}`}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+  {banners.length > 1 && (
+    <div className="cetaksu-dots">
+      {banners.map((b, idx) => (
+        <button
+          key={b.id}
+          type="button"
+          aria-label={`Banner ${idx + 1}`}
+          onClick={() => setSlideIndex(idx)}
+          className={`cetaksu-dot ${slideIndex === idx ? "active" : ""}`}
+        />
+      ))}
+    </div>
+  )}
+</section>
 
         {/* INFO RINGKAS KEDAI */}
         <section id="info-kedai" className="bal-store-strip">
