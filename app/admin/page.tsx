@@ -247,7 +247,7 @@ export default function AdminPage() {
       setLoadingAuth(false);
       if (currentUser) {
         fetchOrders();
-        ();
+        fetchProducts();
         fetchBanners();
       }
     });
