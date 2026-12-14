@@ -29,7 +29,14 @@ const ADMIN_CATEGORIES = [
   "Kemeja",
 ];
 
-type AdminSection = "orders" | "products" | "banners";
+type AdminSection =
+  | "dashboard"
+  | "orders"
+  | "banners"
+  | "products"
+  | "production"
+  | "sales"
+  | "settings";
 
 type ProductItem = {
   id: string;
@@ -128,7 +135,7 @@ function getOrderBadgeStyle(status: OrderStatusType): React.CSSProperties {
 export default function AdminPage() {
   const [user, setUser] = useState<User | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
-  const [activeTab, setActiveTab] = useState<AdminSection>("orders");
+  const [activeTab, setActiveTab] = useState<AdminSection>("dashboard");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -162,6 +169,14 @@ export default function AdminPage() {
   const [orderFilter, setOrderFilter] = useState<"Semua" | OrderStatusType>("Semua");
   const [orderSearch, setOrderSearch] = useState("");
   const [orderMsg, setOrderMsg] = useState("");
+
+  // Tetapan Kedai tempatan (UI rujukan)
+  const [shopPhone, setShopPhone] = useState("+60194138287");
+  const [shopHours, setShopHours] = useState("Isnin – Sabtu, 9:00 PG – 6:00 PTG");
+  const [shopNotice, setShopNotice] = useState(
+    "Tempahan untuk ambil di kedai / semakan status cetakan berkala."
+  );
+  const [settingsSavedMsg, setSettingsSavedMsg] = useState("");
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (currentUser) => {
@@ -400,29 +415,29 @@ export default function AdminPage() {
         --cetaksu-green: #3C4D3E;
         --cetaksu-green-hover: #4A5F4D;
         --cetaksu-bg: #0D1410;
-        --cetaksu-surface: #141E18;
-        --cetaksu-surface-2: #1A261F;
-        --cetaksu-border: #2B3B31;
+        --cetaksu-surface: #131D17;
+        --cetaksu-surface-2: #19251E;
+        --cetaksu-border: #2A3A30;
         --cetaksu-text: #F2F6F3;
         --cetaksu-muted: #9DB0A2;
       }
       .cetaksu-dark-shell {
         min-height: 100vh;
-        background: radial-gradient(circle at top right, #1D2B22 0%, #0D1410 55%);
+        background: radial-gradient(circle at top right, #1D2C23 0%, #0D1410 58%);
         color: var(--cetaksu-text);
       }
       .cetaksu-panel {
         background: var(--cetaksu-surface);
         border: 1px solid var(--cetaksu-border);
-        border-radius: 16px;
-        padding: 20px;
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+        border-radius: 14px;
+        padding: 18px;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
       }
       .cetaksu-kpi {
         background: var(--cetaksu-surface-2);
         border: 1px solid var(--cetaksu-border);
-        border-radius: 14px;
-        padding: 16px;
+        border-radius: 12px;
+        padding: 14px 16px;
         position: relative;
         overflow: hidden;
       }
@@ -439,11 +454,11 @@ export default function AdminPage() {
       .cetaksu-dark-select,
       .cetaksu-dark-textarea {
         width: 100%;
-        background: #0F1713;
+        background: #0E1612;
         color: var(--cetaksu-text);
         border: 1px solid var(--cetaksu-border);
         border-radius: 10px;
-        padding: 10px 13px;
+        padding: 9px 12px;
         font-size: 13px;
         outline: none;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -460,9 +475,9 @@ export default function AdminPage() {
         border: 1px solid #59725C;
         border-radius: 10px;
         font-weight: 700;
-        font-size: 13px;
+        font-size: 12px;
         cursor: pointer;
-        transition: background 0.15s ease, transform 0.1s ease;
+        transition: background 0.15s ease;
       }
       .cetaksu-btn-green:hover:not(:disabled) {
         background: var(--cetaksu-green-hover);
@@ -472,18 +487,16 @@ export default function AdminPage() {
         cursor: not-allowed;
       }
       .cetaksu-btn-ghost {
-        background: #1A261F;
+        background: #19251E;
         color: #E2ECE4;
         border: 1px solid var(--cetaksu-border);
         border-radius: 10px;
         font-weight: 700;
         font-size: 12px;
         cursor: pointer;
-        transition: background 0.15s ease, border-color 0.15s ease;
       }
       .cetaksu-btn-ghost:hover {
-        background: #233329;
-        border-color: #4D6652;
+        background: #223228;
       }
       .cetaksu-btn-danger {
         background: rgba(185, 28, 28, 0.16);
@@ -495,30 +508,56 @@ export default function AdminPage() {
         padding: 7px 12px;
         cursor: pointer;
       }
-      .cetaksu-btn-danger:hover {
-        background: rgba(185, 28, 28, 0.28);
-      }
       .cetaksu-order-row {
         background: var(--cetaksu-surface-2);
         border: 1px solid var(--cetaksu-border);
-        border-radius: 14px;
-        padding: 16px;
-        transition: border-color 0.15s ease;
+        border-radius: 12px;
+        padding: 14px 16px;
       }
       .cetaksu-order-row.is-siap {
-        border-color: #59725C;
-        background: linear-gradient(135deg, rgba(60, 77, 62, 0.36) 0%, #16221B 100%);
+        border-color: #6E8F72;
+        background: linear-gradient(135deg, rgba(60, 77, 62, 0.42) 0%, #16221B 100%);
       }
-      .cetaksu-admin-layout {
-        max-width: 1360px;
+      .cetaksu-sub-btn {
+        background: transparent;
+        border: none;
+        color: #9DB0A2;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 5px 8px 5px 18px;
+        text-align: left;
+        cursor: pointer;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+      }
+      .cetaksu-sub-btn:hover {
+        color: #FFFFFF;
+        background: rgba(60, 77, 62, 0.25);
+      }
+      .cetaksu-main-3col {
+        max-width: 1420px;
         margin: 0 auto;
         display: grid;
-        grid-template-columns: 260px 1fr;
-        gap: 20px;
+        grid-template-columns: 245px minmax(0, 1fr) 295px;
+        gap: 18px;
         align-items: start;
       }
-      @media (max-width: 900px) {
-        .cetaksu-admin-layout {
+      @media (max-width: 1180px) {
+        .cetaksu-main-3col {
+          grid-template-columns: 235px minmax(0, 1fr);
+        }
+        .cetaksu-right-rail {
+          grid-column: 1 / -1;
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          gap: 16px;
+        }
+      }
+      @media (max-width: 860px) {
+        .cetaksu-main-3col {
           grid-template-columns: 1fr;
         }
       }
@@ -570,13 +609,13 @@ export default function AdminPage() {
             <div>
               <span
                 style={{
-                  fontSize: "11px",
+                  fontSize: "10px",
                   fontWeight: 800,
                   letterSpacing: "0.08em",
                   color: "#9DB0A2",
                 }}
               >
-                CETAKSU STUDIO
+                CETAKSU / ADMIN DASHBOARD
               </span>
               <h1 style={{ margin: "2px 0 0", fontSize: "20px", fontWeight: 900 }}>
                 Log Masuk Admin
@@ -651,167 +690,223 @@ export default function AdminPage() {
   const newOrdersCount = orders.filter((o) => o.orderStatus === "Baru").length;
   const processingOrdersCount = orders.filter((o) => o.orderStatus === "Sedang Diproses").length;
   const readyOrdersCount = orders.filter((o) => o.orderStatus === "Siap").length;
+  const activeBannersCount = banners.filter(
+    (b) => b.active && !isBannerExpired(b.expiresAt)
+  ).length;
 
-  const navBtnStyle = (tab: AdminSection): React.CSSProperties => ({
+  const menuBtnStyle = (section: AdminSection): React.CSSProperties => ({
     width: "100%",
     textAlign: "left",
-    padding: "11px 14px",
-    borderRadius: "11px",
-    border: activeTab === tab ? "1px solid #6E8F72" : "1px solid transparent",
-    background: activeTab === tab ? "#3C4D3E" : "transparent",
-    color: activeTab === tab ? "#FFFFFF" : "#B8C7BC",
+    padding: "9px 12px",
+    borderRadius: "10px",
+    border: activeTab === section ? "1px solid #6E8F72" : "1px solid transparent",
+    background: activeTab === section ? "#3C4D3E" : "transparent",
+    color: activeTab === section ? "#FFFFFF" : "#C8D6CC",
     fontWeight: 800,
-    fontSize: "13px",
+    fontSize: "12px",
     cursor: "pointer",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    transition: "all 0.15s ease",
   });
 
+  const jumpToOrderStatus = (filterStatus: "Semua" | OrderStatusType) => {
+    setOrderFilter(filterStatus);
+    setActiveTab("dashboard");
+  };
+
   return (
-    <div className="cetaksu-dark-shell" style={{ padding: "20px" }}>
+    <div className="cetaksu-dark-shell" style={{ padding: "18px" }}>
       {globalThemeStyles}
 
-      <div className="cetaksu-admin-layout">
-        {/* Sidebar Kiri */}
+      <div className="cetaksu-main-3col">
+        {/* SIDEBAR KIRI IKUT MENU RUJUKAN */}
         <aside
           className="cetaksu-panel"
           style={{
             position: "sticky",
-            top: "20px",
+            top: "18px",
+            padding: "14px",
             display: "flex",
             flexDirection: "column",
-            gap: "16px",
+            gap: "12px",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", paddingBottom: "8px", borderBottom: "1px solid #2A3A30" }}>
             <div
               style={{
                 background: "#FFFFFF",
-                padding: "5px 8px",
-                borderRadius: "9px",
+                padding: "4px 7px",
+                borderRadius: "8px",
                 display: "inline-flex",
               }}
             >
               <img
                 src="/logo-cetaksu.png"
                 alt="Logo CETAKSU Gerik"
-                style={{ height: "32px", width: "auto", objectFit: "contain" }}
+                style={{ height: "28px", width: "auto", objectFit: "contain" }}
               />
             </div>
             <div>
-              <span
-                style={{
-                  fontSize: "10px",
-                  fontWeight: 800,
-                  letterSpacing: "0.08em",
-                  color: "#9DB0A2",
-                  display: "block",
-                }}
-              >
-                CETAKSU / ADMIN
+              <p style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>CETAKSU</p>
+              <span style={{ fontSize: "10px", fontWeight: 700, color: "#9DB0A2", letterSpacing: "0.05em" }}>
+                / ADMIN DASHBOARD
               </span>
-              <h1 style={{ margin: 0, fontSize: "16px", fontWeight: 900 }}>Dashboard Kedai</h1>
+            </div>
+          </div>
+
+          {/* 1. Ringkasan Dashboard */}
+          <button
+            type="button"
+            onClick={() => {
+              setOrderFilter("Semua");
+              setActiveTab("dashboard");
+            }}
+            style={menuBtnStyle("dashboard")}
+          >
+            <span>Ringkasan Dashboard</span>
+          </button>
+
+          {/* 2. Pesanan / Orders */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("orders")}
+              style={menuBtnStyle("orders")}
+            >
+              <span>PESANAN / ORDERS</span>
+              <span style={{ fontSize: "11px" }}>{orders.length}</span>
+            </button>
+            <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
+              <button type="button" onClick={() => jumpToOrderStatus("Baru")} className="cetaksu-sub-btn">
+                <span>Baru</span>
+                <span style={{ color: "#FCD34D", fontWeight: 700 }}>{newOrdersCount}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => jumpToOrderStatus("Sedang Diproses")}
+                className="cetaksu-sub-btn"
+              >
+                <span>Sedia Cetak</span>
+                <span style={{ color: "#A7F3D0", fontWeight: 700 }}>{processingOrdersCount}</span>
+              </button>
+              <button type="button" onClick={() => jumpToOrderStatus("Siap")} className="cetaksu-sub-btn">
+                <span>Selesai</span>
+                <span style={{ color: "#9DB0A2", fontWeight: 700 }}>{readyOrdersCount}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 3. Iklan / Promosi */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("banners")}
+              style={menuBtnStyle("banners")}
+            >
+              <span>IKLAN / PROMOSI</span>
+              <span style={{ fontSize: "11px" }}>{banners.length}</span>
+            </button>
+            <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
+              <button type="button" onClick={() => setActiveTab("banners")} className="cetaksu-sub-btn">
+                <span>Urus Iklan</span>
+              </button>
+              <button type="button" onClick={() => setActiveTab("banners")} className="cetaksu-sub-btn">
+                <span>Tambah/Tutup Iklan</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 4. Katalog Baju */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("products")}
+              style={menuBtnStyle("products")}
+            >
+              <span>KATALOG BAJU</span>
+              <span style={{ fontSize: "11px" }}>{products.length}</span>
+            </button>
+            <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
+              <a
+                href="/#katalog"
+                className="cetaksu-sub-btn"
+                style={{ textDecoration: "none" }}
+              >
+                <span>Paparan Katalog</span>
+              </a>
+              <button type="button" onClick={() => setActiveTab("products")} className="cetaksu-sub-btn">
+                <span>Urus Produk Baju</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 5. Produksi & Cetak */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("production")}
+              style={menuBtnStyle("production")}
+            >
+              <span>PRODUKSI & CETAK</span>
+            </button>
+            <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
+              <button type="button" onClick={() => setActiveTab("production")} className="cetaksu-sub-btn">
+                <span>Urus Jenis Produksi</span>
+              </button>
+              <button type="button" onClick={() => setActiveTab("production")} className="cetaksu-sub-btn">
+                <span>DTF, Sublimation, Silkscreen</span>
+              </button>
+              <button type="button" onClick={() => setActiveTab("products")} className="cetaksu-sub-btn">
+                <span>Tambah / Padam Produk</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 6. Laporan Jualan */}
+          <button
+            type="button"
+            onClick={() => setActiveTab("sales")}
+            style={menuBtnStyle("sales")}
+          >
+            <span>LAPORAN JUALAN</span>
+          </button>
+
+          {/* 7. Tetapan Kedai */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("settings")}
+              style={menuBtnStyle("settings")}
+            >
+              <span>TETAPAN KEDAI</span>
+            </button>
+            <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "4px" }}>
+              <button type="button" onClick={() => setActiveTab("settings")} className="cetaksu-sub-btn">
+                <span>Profil & Info Kedai</span>
+              </button>
+              <button type="button" onClick={() => setActiveTab("settings")} className="cetaksu-sub-btn">
+                <span>Waktu Operasi & Notis</span>
+              </button>
             </div>
           </div>
 
           <div
             style={{
-              background: "#1A261F",
-              border: "1px solid #2B3B31",
-              borderRadius: "10px",
-              padding: "10px 12px",
-            }}
-          >
-            <p style={{ margin: 0, fontSize: "11px", color: "#9DB0A2" }}>Log masuk sebagai</p>
-            <p
-              style={{
-                margin: "2px 0 0",
-                fontSize: "12px",
-                fontWeight: 700,
-                color: "#F2F6F3",
-                wordBreak: "break-all",
-              }}
-            >
-              {user.email}
-            </p>
-          </div>
-
-          <nav style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <p
-              style={{
-                margin: "0 0 4px 6px",
-                fontSize: "10px",
-                fontWeight: 800,
-                letterSpacing: "0.08em",
-                color: "#7C9182",
-              }}
-            >
-              PENGURUSAN
-            </p>
-            <button type="button" onClick={() => setActiveTab("orders")} style={navBtnStyle("orders")}>
-              <span>Pesanan / Orders</span>
-              <span
-                style={{
-                  background: activeTab === "orders" ? "#263328" : "#1F2D24",
-                  padding: "2px 8px",
-                  borderRadius: "999px",
-                  fontSize: "11px",
-                }}
-              >
-                {orders.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("products")}
-              style={navBtnStyle("products")}
-            >
-              <span>Katalog Baju</span>
-              <span
-                style={{
-                  background: activeTab === "products" ? "#263328" : "#1F2D24",
-                  padding: "2px 8px",
-                  borderRadius: "999px",
-                  fontSize: "11px",
-                }}
-              >
-                {products.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("banners")}
-              style={navBtnStyle("banners")}
-            >
-              <span>Banner & Iklan</span>
-              <span
-                style={{
-                  background: activeTab === "banners" ? "#263328" : "#1F2D24",
-                  padding: "2px 8px",
-                  borderRadius: "999px",
-                  fontSize: "11px",
-                }}
-              >
-                {banners.length}
-              </span>
-            </button>
-          </nav>
-
-          <div
-            style={{
-              borderTop: "1px solid #2B3B31",
-              paddingTop: "14px",
+              borderTop: "1px solid #2A3A30",
+              paddingTop: "10px",
               display: "flex",
               flexDirection: "column",
-              gap: "8px",
+              gap: "6px",
             }}
           >
+            <p style={{ margin: 0, fontSize: "11px", color: "#9DB0A2", wordBreak: "break-all" }}>
+              {user.email}
+            </p>
             <a
               href="/"
               className="cetaksu-btn-ghost"
-              style={{ textAlign: "center", padding: "10px 14px", textDecoration: "none" }}
+              style={{ textAlign: "center", padding: "8px 12px", textDecoration: "none" }}
             >
               Lihat Kedai Pelanggan
             </a>
@@ -819,20 +914,20 @@ export default function AdminPage() {
               type="button"
               onClick={() => signOut(auth)}
               className="cetaksu-btn-green"
-              style={{ width: "100%", padding: "10px 14px" }}
+              style={{ width: "100%", padding: "8px 12px" }}
             >
               Log Keluar
             </button>
           </div>
         </aside>
 
-        {/* Kandungan Utama */}
-        <main style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-          {/* Top Bar Ringkas */}
+        {/* TENGAH: KANDUNGAN UTAMA */}
+        <main style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
+          {/* Top Bar */}
           <div
             className="cetaksu-panel"
             style={{
-              padding: "14px 20px",
+              padding: "12px 18px",
               display: "flex",
               flexWrap: "wrap",
               alignItems: "center",
@@ -840,90 +935,111 @@ export default function AdminPage() {
               gap: "12px",
             }}
           >
-            <div>
-              <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 900 }}>
-                {activeTab === "orders"
-                  ? "Dashboard & Senarai Pesanan"
-                  : activeTab === "products"
-                  ? "Pengurusan Katalog Baju"
-                  : "Pengurusan Banner & Promosi"}
-              </h2>
-              <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#9DB0A2" }}>
-                Tema Rasmi CETAKSU (#3C4D3E) • Kawalan masa nyata
-              </p>
+            <div style={{ flex: "1 1 220px" }}>
+              <input
+                type="text"
+                value={orderSearch}
+                onChange={(e) => {
+                  setOrderSearch(e.target.value);
+                  if (activeTab !== "dashboard" && activeTab !== "orders") {
+                    setActiveTab("dashboard");
+                  }
+                }}
+                placeholder="Search order #, customer name..."
+                className="cetaksu-dark-input"
+                style={{ padding: "8px 12px", fontSize: "12px" }}
+              />
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <span
-                style={{
-                  background: "#3C4D3E",
-                  border: "1px solid #6E8F72",
-                  color: "#E8F5E9",
-                  padding: "6px 12px",
-                  borderRadius: "999px",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                }}
-              >
-                ● Admin - Kedai Printing
-              </span>
-            </div>
+            <span
+              style={{
+                background: "#3C4D3E",
+                border: "1px solid #6E8F72",
+                color: "#E8F5E9",
+                padding: "6px 12px",
+                borderRadius: "999px",
+                fontSize: "12px",
+                fontWeight: 700,
+              }}
+            >
+              ● Admin - Kedai Printing
+            </span>
           </div>
 
-          {activeTab === "orders" && (
+          {(activeTab === "dashboard" || activeTab === "orders") && (
             <>
-              {/* 4 Kad KPI */}
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-                  gap: "14px",
-                }}
-              >
-                <div className="cetaksu-kpi">
-                  <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
-                    PESANAN BARU
-                  </p>
-                  <p style={{ margin: "6px 0 2px", fontSize: "24px", fontWeight: 900 }}>
-                    {newOrdersCount}
-                  </p>
-                  <p style={{ margin: 0, fontSize: "11px", color: "#FCD34D" }}>Perlu semakan</p>
+              <div className="cetaksu-panel">
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "14px" }}>
+                  <div>
+                    <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 900 }}>Dashboard</h1>
+                    <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#9DB0A2" }}>
+                      {shopNotice}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={fetchOrders}
+                    disabled={loadingOrders}
+                    className="cetaksu-btn-green"
+                    style={{ padding: "8px 14px" }}
+                  >
+                    {loadingOrders ? "Memuatkan..." : "Muat Semula Data"}
+                  </button>
                 </div>
 
-                <div className="cetaksu-kpi">
-                  <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
-                    SEDANG DICETAK
-                  </p>
-                  <p style={{ margin: "6px 0 2px", fontSize: "24px", fontWeight: 900 }}>
-                    {processingOrdersCount}
-                  </p>
-                  <p style={{ margin: 0, fontSize: "11px", color: "#A7F3D0" }}>Dalam proses</p>
-                </div>
+                {/* 4 Kad Ringkasan Atas */}
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                    gap: "12px",
+                  }}
+                >
+                  <div className="cetaksu-kpi">
+                    <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
+                      PESANAN BARU
+                    </p>
+                    <p style={{ margin: "6px 0 2px", fontSize: "22px", fontWeight: 900 }}>
+                      {newOrdersCount}
+                    </p>
+                    <p style={{ margin: 0, fontSize: "11px", color: "#FCD34D" }}>Perlu semakan</p>
+                  </div>
 
-                <div className="cetaksu-kpi">
-                  <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
-                    SIAP / SELESAI
-                  </p>
-                  <p style={{ margin: "6px 0 2px", fontSize: "24px", fontWeight: 900 }}>
-                    {readyOrdersCount}
-                  </p>
-                  <p style={{ margin: 0, fontSize: "11px", color: "#9DB0A2" }}>Sedia diambil</p>
-                </div>
+                  <div className="cetaksu-kpi">
+                    <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
+                      SEDANG DICETAK
+                    </p>
+                    <p style={{ margin: "6px 0 2px", fontSize: "22px", fontWeight: 900 }}>
+                      {processingOrdersCount}
+                    </p>
+                    <p style={{ margin: 0, fontSize: "11px", color: "#A7F3D0" }}>Dalam proses</p>
+                  </div>
 
-                <div className="cetaksu-kpi">
-                  <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
-                    JUMLAH JUALAN
-                  </p>
-                  <p style={{ margin: "6px 0 2px", fontSize: "24px", fontWeight: 900 }}>
-                    RM {totalSalesAmount.toFixed(2)}
-                  </p>
-                  <p style={{ margin: 0, fontSize: "11px", color: "#9DB0A2" }}>
-                    {orders.length} jumlah rekod
-                  </p>
+                  <div className="cetaksu-kpi">
+                    <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
+                      SEDIA UNTUK PICKUP
+                    </p>
+                    <p style={{ margin: "6px 0 2px", fontSize: "22px", fontWeight: 900 }}>
+                      {readyOrdersCount}
+                    </p>
+                    <p style={{ margin: 0, fontSize: "11px", color: "#9DB0A2" }}>Status Siap</p>
+                  </div>
+
+                  <div className="cetaksu-kpi">
+                    <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>
+                      JUALAN
+                    </p>
+                    <p style={{ margin: "6px 0 2px", fontSize: "22px", fontWeight: 900 }}>
+                      RM {totalSalesAmount.toFixed(2)}
+                    </p>
+                    <p style={{ margin: 0, fontSize: "11px", color: "#9DB0A2" }}>
+                      {orders.length} order
+                    </p>
+                  </div>
                 </div>
               </div>
 
-              {/* Panel Kawalan & Senarai Pesanan */}
+              {/* Senarai Pesanan Masuk */}
               <div className="cetaksu-panel">
                 <div
                   style={{
@@ -931,57 +1047,41 @@ export default function AdminPage() {
                     flexWrap: "wrap",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    gap: "12px",
-                    marginBottom: "16px",
+                    gap: "10px",
+                    marginBottom: "14px",
                   }}
                 >
                   <div>
-                    <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 900 }}>
+                    <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 900 }}>
                       Senarai Pesanan Masuk
-                    </h3>
+                    </h2>
                     <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#9DB0A2" }}>
-                      Tukar status kepada &quot;Siap&quot; untuk menandakan kad dengan warna hijau #3C4D3E.
+                      Tapis ikut status atau tukar ke &quot;Siap&quot; untuk highlight hijau #3C4D3E.
                     </p>
                   </div>
 
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-                    <input
-                      type="text"
-                      value={orderSearch}
-                      onChange={(e) => setOrderSearch(e.target.value)}
-                      placeholder="Cari ID, nama, e-mel, baju..."
-                      className="cetaksu-dark-input"
-                      style={{ width: "220px", padding: "8px 12px", fontSize: "12px" }}
-                    />
-                    <select
-                      value={orderFilter}
-                      onChange={(e) => setOrderFilter(e.target.value as "Semua" | OrderStatusType)}
-                      className="cetaksu-dark-select"
-                      style={{ width: "auto", padding: "8px 12px", fontSize: "12px" }}
-                    >
-                      <option value="Semua">Semua ({orders.length})</option>
-                      <option value="Baru">Baru</option>
-                      <option value="Sedang Diproses">Sedang Diproses</option>
-                      <option value="Siap">Siap</option>
-                      <option value="Dibatalkan">Dibatalkan</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={fetchOrders}
-                      disabled={loadingOrders}
-                      className="cetaksu-btn-green"
-                      style={{ padding: "8px 14px", fontSize: "12px" }}
-                    >
-                      {loadingOrders ? "Memuatkan..." : "Muat Semula"}
-                    </button>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                    {(["Semua", "Baru", "Sedang Diproses", "Siap", "Dibatalkan"] as const).map(
+                      (st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setOrderFilter(st)}
+                          className={orderFilter === st ? "cetaksu-btn-green" : "cetaksu-btn-ghost"}
+                          style={{ padding: "6px 11px", fontSize: "11px" }}
+                        >
+                          {st === "Semua" ? `Semua (${orders.length})` : st}
+                        </button>
+                      )
+                    )}
                   </div>
                 </div>
 
                 {orderMsg && (
                   <p
                     style={{
-                      margin: "0 0 14px",
-                      padding: "10px 14px",
+                      margin: "0 0 12px",
+                      padding: "10px 12px",
                       borderRadius: "10px",
                       background: "rgba(60, 77, 62, 0.45)",
                       border: "1px solid #6E8F72",
@@ -1003,7 +1103,7 @@ export default function AdminPage() {
                     Belum ada rekod order masuk untuk tapisan ini.
                   </p>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                     {filteredOrders.map((order) => {
                       const isSiap = order.orderStatus === "Siap";
                       return (
@@ -1017,22 +1117,15 @@ export default function AdminPage() {
                               flexWrap: "wrap",
                               alignItems: "flex-start",
                               justifyContent: "space-between",
-                              gap: "12px",
+                              gap: "10px",
                             }}
                           >
                             <div>
                               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                                <span
-                                  style={{
-                                    fontFamily: "monospace",
-                                    fontSize: "12px",
-                                    fontWeight: 800,
-                                    color: "#A7F3D0",
-                                  }}
-                                >
+                                <span style={{ fontFamily: "monospace", fontSize: "12px", fontWeight: 800, color: "#A7F3D0" }}>
                                   #{order.id.slice(0, 8)}
                                 </span>
-                                <span style={{ fontWeight: 900, fontSize: "15px" }}>
+                                <span style={{ fontWeight: 900, fontSize: "14px" }}>
                                   {order.customerName || "Pelanggan"}
                                 </span>
                                 <span style={{ fontSize: "12px", color: "#9DB0A2" }}>
@@ -1041,9 +1134,9 @@ export default function AdminPage() {
                                 <span
                                   style={{
                                     ...getOrderBadgeStyle(order.orderStatus),
-                                    padding: "2px 9px",
+                                    padding: "2px 8px",
                                     borderRadius: "999px",
-                                    fontSize: "11px",
+                                    fontSize: "10px",
                                     fontWeight: 800,
                                   }}
                                 >
@@ -1051,7 +1144,7 @@ export default function AdminPage() {
                                 </span>
                               </div>
 
-                              <p style={{ margin: "6px 0 0", fontSize: "12px", color: "#C5D4C9" }}>
+                              <p style={{ margin: "5px 0 0", fontSize: "12px", color: "#C5D4C9" }}>
                                 Jumlah:{" "}
                                 <strong style={{ color: "#FFFFFF" }}>
                                   RM {Number(order.totalAmount || 0).toFixed(2)}
@@ -1063,13 +1156,13 @@ export default function AdminPage() {
                               </p>
 
                               {order.stripeSessionId && (
-                                <p style={{ margin: "3px 0 0", fontSize: "11px", color: "#7C9182" }}>
+                                <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#7C9182" }}>
                                   Stripe Session: {order.stripeSessionId}
                                 </p>
                               )}
                             </div>
 
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+                            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                               <select
                                 value={order.orderStatus}
                                 onChange={(e) =>
@@ -1081,12 +1174,12 @@ export default function AdminPage() {
                                 className="cetaksu-dark-select"
                                 style={{
                                   width: "auto",
-                                  padding: "8px 12px",
+                                  padding: "7px 11px",
                                   fontSize: "12px",
                                   fontWeight: 700,
-                                  backgroundColor: isSiap ? "#3C4D3E" : "#0F1713",
+                                  backgroundColor: isSiap ? "#3C4D3E" : "#0E1612",
                                   color: isSiap ? "#FFFFFF" : "#F2F6F3",
-                                  borderColor: isSiap ? "#7EA383" : "#2B3B31",
+                                  borderColor: isSiap ? "#7EA383" : "#2A3A30",
                                 }}
                               >
                                 <option value="Baru">Baru</option>
@@ -1108,16 +1201,16 @@ export default function AdminPage() {
                           {order.items.length > 0 && (
                             <ul
                               style={{
-                                margin: "12px 0 0",
-                                padding: "10px 14px 10px 28px",
+                                margin: "10px 0 0",
+                                padding: "8px 12px 8px 26px",
                                 background: "rgba(13, 20, 16, 0.55)",
                                 borderRadius: "10px",
-                                fontSize: "13px",
+                                fontSize: "12px",
                                 color: "#E2ECE4",
                               }}
                             >
                               {order.items.map((it, idx) => (
-                                <li key={idx} style={{ marginBottom: "2px" }}>
+                                <li key={idx}>
                                   {it.name}
                                   {it.size ? ` (${it.size})` : ""} × {it.quantity} —{" "}
                                   <strong>
@@ -1138,16 +1231,16 @@ export default function AdminPage() {
           )}
 
           {activeTab === "products" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               <form onSubmit={handleAddProduct} className="cetaksu-panel">
-                <h3 style={{ margin: "0 0 14px", fontSize: "17px", fontWeight: 900 }}>
-                  Tambah Produk Baru
-                </h3>
+                <h2 style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 900 }}>
+                  Tambah / Padam Produk Baju
+                </h2>
 
                 <div
                   style={{
                     display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
                     gap: "12px",
                   }}
                 >
@@ -1200,15 +1293,7 @@ export default function AdminPage() {
                   />
 
                   {statusMsg && (
-                    <p
-                      style={{
-                        gridColumn: "1 / -1",
-                        margin: 0,
-                        fontSize: "13px",
-                        fontWeight: 700,
-                        color: "#A7F3D0",
-                      }}
-                    >
+                    <p style={{ gridColumn: "1 / -1", margin: 0, fontSize: "12px", fontWeight: 700, color: "#A7F3D0" }}>
                       {statusMsg}
                     </p>
                   )}
@@ -1217,7 +1302,7 @@ export default function AdminPage() {
                     type="submit"
                     disabled={saving}
                     className="cetaksu-btn-green"
-                    style={{ gridColumn: "1 / -1", padding: "12px 20px" }}
+                    style={{ gridColumn: "1 / -1", padding: "11px 18px", fontSize: "13px" }}
                   >
                     {saving ? "Sedang Muat Naik & Simpan..." : "Simpan Produk"}
                   </button>
@@ -1225,94 +1310,57 @@ export default function AdminPage() {
               </form>
 
               <div className="cetaksu-panel">
-                <h3 style={{ margin: "0 0 14px", fontSize: "17px", fontWeight: 900 }}>
+                <h3 style={{ margin: "0 0 12px", fontSize: "16px", fontWeight: 900 }}>
                   Produk Aktif ({products.length})
                 </h3>
-
                 <div
                   style={{
                     display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-                    gap: "14px",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
+                    gap: "12px",
                   }}
                 >
                   {products.map((p) => (
                     <div
                       key={p.id}
                       style={{
-                        background: "#1A261F",
-                        border: "1px solid #2B3B31",
-                        borderRadius: "14px",
+                        background: "#19251E",
+                        border: "1px solid #2A3A30",
+                        borderRadius: "12px",
                         overflow: "hidden",
                         display: "flex",
                         flexDirection: "column",
                       }}
                     >
-                      <div
-                        style={{
-                          height: "170px",
-                          background: "#0F1713",
-                          position: "relative",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
+                      <div style={{ height: "150px", background: "#0E1612", position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
                         {p.imageUrl ? (
-                          <img
-                            src={p.imageUrl}
-                            alt={p.name}
-                            style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                          />
+                          <img src={p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                         ) : (
-                          <span style={{ fontSize: "12px", fontWeight: 700, color: "#7C9182" }}>
-                            Tiada Gambar
-                          </span>
+                          <span style={{ fontSize: "11px", color: "#7C9182" }}>Tiada Gambar</span>
                         )}
                         <span
                           style={{
                             position: "absolute",
-                            top: "10px",
-                            left: "10px",
+                            top: "8px",
+                            left: "8px",
                             background: "#3C4D3E",
                             color: "#FFFFFF",
-                            border: "1px solid #6E8F72",
-                            padding: "3px 9px",
+                            padding: "2px 8px",
                             borderRadius: "999px",
-                            fontSize: "11px",
+                            fontSize: "10px",
                             fontWeight: 700,
                           }}
                         >
                           {p.category}
                         </span>
                       </div>
-
-                      <div
-                        style={{
-                          padding: "14px",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "10px",
-                          flex: 1,
-                          justifyContent: "space-between",
-                        }}
-                      >
-                        <p style={{ margin: 0, fontWeight: 800, fontSize: "14px" }}>{p.name}</p>
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                          }}
-                        >
-                          <span style={{ fontWeight: 900, fontSize: "15px", color: "#A7F3D0" }}>
+                      <div style={{ padding: "12px", display: "flex", flexDirection: "column", gap: "8px", flex: 1, justifyContent: "space-between" }}>
+                        <p style={{ margin: 0, fontWeight: 800, fontSize: "13px" }}>{p.name}</p>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                          <span style={{ fontWeight: 900, fontSize: "14px", color: "#A7F3D0" }}>
                             RM {Number(p.price).toFixed(2)}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProduct(p.id)}
-                            className="cetaksu-btn-danger"
-                          >
+                          <button type="button" onClick={() => handleDeleteProduct(p.id)} className="cetaksu-btn-danger">
                             Padam
                           </button>
                         </div>
@@ -1326,14 +1374,14 @@ export default function AdminPage() {
 
           {activeTab === "banners" && (
             <form onSubmit={handleAddBanner} className="cetaksu-panel">
-              <h3 style={{ margin: "0 0 14px", fontSize: "17px", fontWeight: 900 }}>
-                Pengurusan Banner & Iklan
-              </h3>
+              <h2 style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 900 }}>
+                Iklan / Promosi & Pengurusan Banner
+              </h2>
 
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
                   gap: "12px",
                 }}
               >
@@ -1341,18 +1389,16 @@ export default function AdminPage() {
                   type="text"
                   value={bannerTag}
                   onChange={(e) => setBannerTag(e.target.value)}
-                  placeholder="Label kecil (cth: PROMOSI BULAN INI)"
+                  placeholder="Label kecil"
                   className="cetaksu-dark-input"
                 />
-
                 <input
                   type="text"
                   value={bannerCta}
                   onChange={(e) => setBannerCta(e.target.value)}
-                  placeholder="Teks butang (cth: Lihat Katalog)"
+                  placeholder="Teks butang"
                   className="cetaksu-dark-input"
                 />
-
                 <input
                   type="text"
                   required
@@ -1362,7 +1408,6 @@ export default function AdminPage() {
                   className="cetaksu-dark-input"
                   style={{ gridColumn: "1 / -1" }}
                 />
-
                 <textarea
                   rows={2}
                   value={bannerSubtitle}
@@ -1372,26 +1417,8 @@ export default function AdminPage() {
                   style={{ gridColumn: "1 / -1" }}
                 />
 
-                <div
-                  style={{
-                    gridColumn: "1 / -1",
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    gap: "14px",
-                  }}
-                >
-                  <label
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      color: "#E2ECE4",
-                    }}
-                  >
+                <div style={{ gridColumn: "1 / -1", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px" }}>
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}>
                     <input
                       type="checkbox"
                       checked={noExpiry}
@@ -1401,19 +1428,14 @@ export default function AdminPage() {
                   </label>
 
                   {!noExpiry && (
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <span style={{ fontSize: "12px", fontWeight: 700, color: "#9DB0A2" }}>
-                        Auto tamat pada:
-                      </span>
-                      <input
-                        type="datetime-local"
-                        required={!noExpiry}
-                        value={bannerExpiresAt}
-                        onChange={(e) => setBannerExpiresAt(e.target.value)}
-                        className="cetaksu-dark-input"
-                        style={{ width: "auto", padding: "8px 12px", fontSize: "12px" }}
-                      />
-                    </div>
+                    <input
+                      type="datetime-local"
+                      required={!noExpiry}
+                      value={bannerExpiresAt}
+                      onChange={(e) => setBannerExpiresAt(e.target.value)}
+                      className="cetaksu-dark-input"
+                      style={{ width: "auto", fontSize: "12px" }}
+                    />
                   )}
                 </div>
 
@@ -1426,15 +1448,7 @@ export default function AdminPage() {
                 />
 
                 {bannerMsg && (
-                  <p
-                    style={{
-                      gridColumn: "1 / -1",
-                      margin: 0,
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      color: "#A7F3D0",
-                    }}
-                  >
+                  <p style={{ gridColumn: "1 / -1", margin: 0, fontSize: "12px", fontWeight: 700, color: "#A7F3D0" }}>
                     {bannerMsg}
                   </p>
                 )}
@@ -1443,97 +1457,310 @@ export default function AdminPage() {
                   type="submit"
                   disabled={savingBanner}
                   className="cetaksu-btn-green"
-                  style={{ gridColumn: "1 / -1", padding: "12px 20px" }}
+                  style={{ gridColumn: "1 / -1", padding: "11px 18px", fontSize: "13px" }}
                 >
                   {savingBanner ? "Menyimpan Banner..." : "Simpan Banner"}
                 </button>
               </div>
 
               {banners.length > 0 && (
-                <div
-                  style={{
-                    marginTop: "24px",
-                    borderTop: "1px solid #2B3B31",
-                    paddingTop: "18px",
-                  }}
-                >
-                  <p
-                    style={{
-                      margin: "0 0 12px",
-                      fontSize: "12px",
-                      fontWeight: 800,
-                      textTransform: "uppercase",
-                      color: "#9DB0A2",
-                    }}
-                  >
-                    Senarai Banner — Mod Auto & Manual ({banners.length})
-                  </p>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                    {banners.map((b) => {
-                      const expired = isBannerExpired(b.expiresAt);
-                      const liveOnStore = b.active && !expired;
-                      return (
-                        <div
-                          key={b.id}
-                          style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: "12px",
-                            border: liveOnStore ? "1px solid #59725C" : "1px solid #2B3B31",
-                            borderRadius: "14px",
-                            padding: "12px 16px",
-                            background: liveOnStore ? "rgba(60, 77, 62, 0.28)" : "#1A261F",
-                          }}
-                        >
-                          <div>
-                            <p style={{ margin: 0, fontWeight: 800, fontSize: "14px" }}>
-                              {b.title}{" "}
-                              <span
-                                style={{
-                                  fontSize: "11px",
-                                  fontWeight: 700,
-                                  marginLeft: "6px",
-                                  color: liveOnStore ? "#A7F3D0" : "#9DB0A2",
-                                }}
-                              >
-                                • {getBannerStatusLabel(b)}
-                              </span>
-                            </p>
-                            <p style={{ margin: "3px 0 0", fontSize: "12px", color: "#9DB0A2" }}>
-                              {b.expiresAt
-                                ? `Auto tamat: ${new Date(b.expiresAt).toLocaleString("ms-MY")}`
-                                : "Auto tamat: Tiada (ikut suis manual)"}
-                            </p>
-                          </div>
-
-                          <div style={{ display: "flex", gap: "8px" }}>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleBannerManual(b)}
-                              className={b.active ? "cetaksu-btn-green" : "cetaksu-btn-ghost"}
-                              style={{ padding: "7px 12px" }}
-                            >
-                              {b.active ? "Matikan Manual" : "Aktifkan Manual"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteBanner(b.id)}
-                              className="cetaksu-btn-danger"
-                            >
-                              Padam
-                            </button>
-                          </div>
+                <div style={{ marginTop: "20px", borderTop: "1px solid #2A3A30", paddingTop: "14px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {banners.map((b) => {
+                    const expired = isBannerExpired(b.expiresAt);
+                    const liveOnStore = b.active && !expired;
+                    return (
+                      <div
+                        key={b.id}
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "10px",
+                          border: liveOnStore ? "1px solid #6E8F72" : "1px solid #2A3A30",
+                          borderRadius: "12px",
+                          padding: "12px 14px",
+                          background: liveOnStore ? "rgba(60, 77, 62, 0.35)" : "#19251E",
+                        }}
+                      >
+                        <div>
+                          <p style={{ margin: 0, fontWeight: 800, fontSize: "13px" }}>
+                            {b.title}{" "}
+                            <span style={{ fontSize: "11px", color: liveOnStore ? "#A7F3D0" : "#9DB0A2" }}>
+                              • {getBannerStatusLabel(b)}
+                            </span>
+                          </p>
+                          <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#9DB0A2" }}>
+                            {b.expiresAt
+                              ? `Auto tamat: ${new Date(b.expiresAt).toLocaleString("ms-MY")}`
+                              : "Auto tamat: Tiada (ikut suis manual)"}
+                          </p>
                         </div>
-                      );
-                    })}
-                  </div>
+                        <div style={{ display: "flex", gap: "8px" }}>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBannerManual(b)}
+                            className={b.active ? "cetaksu-btn-green" : "cetaksu-btn-ghost"}
+                            style={{ padding: "7px 12px" }}
+                          >
+                            {b.active ? "Matikan Manual" : "Aktifkan Manual"}
+                          </button>
+                          <button type="button" onClick={() => handleDeleteBanner(b.id)} className="cetaksu-btn-danger">
+                            Padam
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </form>
           )}
+
+          {activeTab === "production" && (
+            <div className="cetaksu-panel">
+              <h2 style={{ margin: "0 0 8px", fontSize: "17px", fontWeight: 900 }}>
+                Produksi & Cetak (DTF, Sublimation, Silkscreen)
+              </h2>
+              <p style={{ margin: "0 0 14px", fontSize: "12px", color: "#9DB0A2" }}>
+                Rujukan kaedah cetakan & kategori baju yang diuruskan di kedai.
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
+                {[
+                  { title: "DTF Printing", desc: "Cetakan penuh warna untuk baju & jersey" },
+                  { title: "Sublimation", desc: "Sesuai untuk jersi microfiber & sukan" },
+                  { title: "Silkscreen", desc: "Tempahan pukal mengikut spesifikasi" },
+                ].map((m) => (
+                  <div key={m.title} className="cetaksu-kpi">
+                    <p style={{ margin: 0, fontWeight: 900, fontSize: "14px" }}>{m.title}</p>
+                    <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#9DB0A2" }}>{m.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "sales" && (
+            <div className="cetaksu-panel">
+              <h2 style={{ margin: "0 0 8px", fontSize: "17px", fontWeight: 900 }}>
+                Laporan Jualan
+              </h2>
+              <p style={{ margin: "0 0 14px", fontSize: "12px", color: "#9DB0A2" }}>
+                Ringkasan nilai pesanan daripada koleksi <strong>orders</strong> Firestore.
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
+                <div className="cetaksu-kpi">
+                  <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>JUMLAH JUALAN BERSIH</p>
+                  <p style={{ margin: "6px 0 0", fontSize: "22px", fontWeight: 900, color: "#A7F3D0" }}>
+                    RM {totalSalesAmount.toFixed(2)}
+                  </p>
+                </div>
+                <div className="cetaksu-kpi">
+                  <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>ORDER SIAP</p>
+                  <p style={{ margin: "6px 0 0", fontSize: "22px", fontWeight: 900 }}>
+                    {readyOrdersCount}
+                  </p>
+                </div>
+                <div className="cetaksu-kpi">
+                  <p style={{ margin: 0, fontSize: "11px", fontWeight: 800, color: "#9DB0A2" }}>JUMLAH REKOD</p>
+                  <p style={{ margin: "6px 0 0", fontSize: "22px", fontWeight: 900 }}>
+                    {orders.length}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "settings" && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setSettingsSavedMsg("Tetapan kedai dikemas kini untuk sesi semasa.");
+              }}
+              className="cetaksu-panel"
+            >
+              <h2 style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 900 }}>
+                Tetapan Kedai — Profil, Waktu Operasi & Notis
+              </h2>
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                <input
+                  type="text"
+                  value={shopPhone}
+                  onChange={(e) => setShopPhone(e.target.value)}
+                  placeholder="No. telefon kedai"
+                  className="cetaksu-dark-input"
+                />
+                <input
+                  type="text"
+                  value={shopHours}
+                  onChange={(e) => setShopHours(e.target.value)}
+                  placeholder="Waktu operasi kedai"
+                  className="cetaksu-dark-input"
+                />
+                <textarea
+                  rows={2}
+                  value={shopNotice}
+                  onChange={(e) => setShopNotice(e.target.value)}
+                  placeholder="Notis kedai / pickup"
+                  className="cetaksu-dark-textarea"
+                />
+                {settingsSavedMsg && (
+                  <p style={{ margin: 0, fontSize: "12px", fontWeight: 700, color: "#A7F3D0" }}>
+                    {settingsSavedMsg}
+                  </p>
+                )}
+                <button type="submit" className="cetaksu-btn-green" style={{ padding: "10px 16px", width: "fit-content" }}>
+                  Simpan Tetapan
+                </button>
+              </div>
+            </form>
+          )}
         </main>
+
+        {/* PANEL KANAN IKUT GAMBAR RUJUKAN */}
+        <aside
+          className="cetaksu-right-rail"
+          style={{
+            position: "sticky",
+            top: "18px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "16px",
+          }}
+        >
+          {/* Katalog Baju Kedai */}
+          <div className="cetaksu-panel">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
+              <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>Katalog Baju Kedai</h3>
+              <span style={{ fontSize: "11px", color: "#9DB0A2", fontWeight: 700 }}>
+                {products.length} item
+              </span>
+            </div>
+            <p style={{ margin: "0 0 12px", fontSize: "11px", color: "#9DB0A2" }}>
+              Info: {shopHours} • Tel: {shopPhone}
+            </p>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {products.length === 0 ? (
+                <p style={{ margin: 0, fontSize: "12px", color: "#7C9182" }}>
+                  Belum ada produk dalam katalog.
+                </p>
+              ) : (
+                products.slice(0, 4).map((p) => (
+                  <div
+                    key={p.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "8px",
+                      background: "#19251E",
+                      border: "1px solid #2A3A30",
+                      borderRadius: "10px",
+                      padding: "8px 10px",
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <p style={{ margin: 0, fontSize: "12px", fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {p.name}
+                      </p>
+                      <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#9DB0A2" }}>
+                        {p.category} • RM {Number(p.price).toFixed(2)}
+                      </p>
+                    </div>
+                    <span
+                      style={{
+                        background: "#3C4D3E",
+                        color: "#E8F5E9",
+                        borderRadius: "999px",
+                        padding: "3px 8px",
+                        fontSize: "10px",
+                        fontWeight: 700,
+                        flexShrink: 0,
+                      }}
+                    >
+                      Aktif
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("products")}
+              className="cetaksu-btn-ghost"
+              style={{ width: "100%", padding: "8px 12px", marginTop: "12px" }}
+            >
+              + Urus / Tambah Produk
+            </button>
+          </div>
+
+          {/* Urus Iklan / Banner Promosi */}
+          <div className="cetaksu-panel">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
+              <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>
+                Urus Iklan / Banner Promosi
+              </h3>
+              <span style={{ fontSize: "11px", color: "#A7F3D0", fontWeight: 700 }}>
+                {activeBannersCount} aktif
+              </span>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {banners.length === 0 ? (
+                <p style={{ margin: 0, fontSize: "12px", color: "#7C9182" }}>
+                  Tiada banner tersimpan.
+                </p>
+              ) : (
+                banners.slice(0, 4).map((b) => {
+                  const isLive = b.active && !isBannerExpired(b.expiresAt);
+                  return (
+                    <div
+                      key={b.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "8px",
+                        background: "#19251E",
+                        border: "1px solid #2A3A30",
+                        borderRadius: "10px",
+                        padding: "8px 10px",
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <p style={{ margin: 0, fontSize: "12px", fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                          {b.title}
+                        </p>
+                        <p style={{ margin: "2px 0 0", fontSize: "10px", color: isLive ? "#A7F3D0" : "#9DB0A2" }}>
+                          {isLive ? "Aktif di web" : "Tidak aktif"}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBannerManual(b)}
+                        className={b.active ? "cetaksu-btn-green" : "cetaksu-btn-ghost"}
+                        style={{ padding: "5px 9px", fontSize: "10px", flexShrink: 0 }}
+                      >
+                        {b.active ? "Matikan" : "Aktifkan"}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("banners")}
+              className="cetaksu-btn-green"
+              style={{ width: "100%", padding: "8px 12px", marginTop: "12px" }}
+            >
+              + Tambah Iklan Baru
+            </button>
+          </div>
+        </aside>
       </div>
     </div>
   );
