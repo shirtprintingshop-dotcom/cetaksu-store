@@ -247,7 +247,7 @@ export default function AdminPage() {
       setLoadingAuth(false);
       if (currentUser) {
         fetchOrders();
-        fetchProducts();
+        ();
         fetchBanners();
       }
     });
@@ -499,6 +499,10 @@ export default function AdminPage() {
     const list: ProductItem[] = snap.docs
       .map((d) => {
         const data = d.data();
+        const rawListing = String(data.listingType || "sale");
+        const parsedListing: ListingType =
+          rawListing === "catalog_only" ? "catalog_only" : "sale";
+
         return {
           id: d.id,
           name: String(data.name || ""),
@@ -506,8 +510,7 @@ export default function AdminPage() {
           price: Number(data.price || 0),
           imageUrl: String(data.imageUrl || ""),
           description: String(data.description || ""),
-          listingType:
-            data.listingType === "catalog_only" ? "catalog_only" : "sale",
+          listingType: parsedListing,
           periodLabel: String(data.periodLabel || ""),
         };
       })
