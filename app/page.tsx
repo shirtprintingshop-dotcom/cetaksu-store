@@ -43,6 +43,8 @@ type BannerSlide = {
   active?: boolean;
 };
 
+type CustomerTab = "menu" | "katalog" | "info";
+
 const CATEGORIES = [
   "Semua",
   "Sublimation",
@@ -81,6 +83,8 @@ function isBannerExpired(expiresAt?: string): boolean {
 }
 
 export default function HomePage() {
+  const [activeTab, setActiveTab] = useState<CustomerTab>("menu");
+
   const [banners, setBanners] = useState<BannerSlide[]>(FALLBACK_BANNERS);
   const [slideIndex, setSlideIndex] = useState(0);
 
@@ -216,9 +220,12 @@ export default function HomePage() {
     return matchCategory && matchSearch;
   };
 
-  // Hanya produk jualan / tempahan di halaman utama
   const saleProducts = products.filter(
     (item) => item.listingType !== "catalog_only" && matchesCommonFilters(item)
+  );
+
+  const catalogOnlyProducts = products.filter(
+    (item) => item.listingType === "catalog_only" && matchesCommonFilters(item)
   );
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -338,10 +345,17 @@ export default function HomePage() {
           background: transparent;
           border: none;
           cursor: pointer;
-          transition: color 0.15s ease;
+          padding: 6px 12px;
+          border-radius: 999px;
+          transition: color 0.15s ease, background 0.15s ease;
         }
         .bal-nav-link:hover {
           color: #FFFFFF;
+          background: #1E2420;
+        }
+        .bal-nav-link.is-active {
+          color: #FFFFFF;
+          background: #3C4D3E;
         }
         .bal-icon-btn {
           width: 36px;
@@ -475,27 +489,15 @@ export default function HomePage() {
           color: #FFFFFF;
           border-color: #3C4D3E;
         }
-        .bal-store-strip {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-          gap: 12px;
-          margin-top: 16px;
-        }
-        .bal-store-box {
-          background: #111312;
-          border: 1px solid #2A342D;
-          border-left: 4px solid #3C4D3E;
-          border-radius: 14px;
-          padding: 12px 14px;
-        }
       `}</style>
 
-      {/* HEADER HITAM (#111312) */}
+      {/* BAR ATAS HITAM (#111312) — KEKAL UNTUK SEMUA TAB */}
       <header className="bal-header">
         <div className="cetaksu-header-inner">
           <button
             type="button"
             onClick={() => {
+              setActiveTab("menu");
               setSelectedCategory("Semua");
               setSearchQuery("");
               setActiveProduct(null);
@@ -532,42 +534,52 @@ export default function HomePage() {
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "20px",
+              gap: "10px",
               flexWrap: "nowrap",
             }}
           >
-            <a
-              href="#menu-produk"
-              className="bal-nav-link"
+            <button
+              type="button"
+              onClick={() => setActiveTab("menu")}
+              className={`bal-nav-link ${activeTab === "menu" ? "is-active" : ""}`}
               style={{ whiteSpace: "nowrap" }}
             >
               Menu Produk
-            </a>
-            <a
-              href="/katalog"
-              className="bal-nav-link"
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("katalog")}
+              className={`bal-nav-link ${
+                activeTab === "katalog" ? "is-active" : ""
+              }`}
               style={{ whiteSpace: "nowrap" }}
             >
               Katalog Sahaja
-            </a>
-            <a
-              href="#info-kedai"
-              className="bal-nav-link"
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowSearch(false);
+                setActiveTab("info");
+              }}
+              className={`bal-nav-link ${activeTab === "info" ? "is-active" : ""}`}
               style={{ whiteSpace: "nowrap" }}
             >
               Info Kedai
-            </a>
+            </button>
           </nav>
 
           <div className="cetaksu-header-actions" style={{ flexShrink: 0 }}>
-            <button
-              type="button"
-              onClick={() => setShowSearch((prev) => !prev)}
-              aria-label="Cari Produk"
-              className="bal-icon-btn"
-            >
-              <Search size={16} />
-            </button>
+            {activeTab !== "info" && (
+              <button
+                type="button"
+                onClick={() => setShowSearch((prev) => !prev)}
+                aria-label="Cari Produk"
+                className="bal-icon-btn"
+              >
+                <Search size={16} />
+              </button>
+            )}
 
             <button
               type="button"
@@ -594,7 +606,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        {showSearch && (
+        {activeTab !== "info" && showSearch && (
           <div
             className="cetaksu-search-bar"
             style={{ background: "#161A18", borderTopColor: "#262C28" }}
@@ -612,7 +624,11 @@ export default function HomePage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari sublimation, merchandise, sulaman atau baju..."
+                placeholder={
+                  activeTab === "katalog"
+                    ? "Cari item dalam katalog sahaja..."
+                    : "Cari sublimation, merchandise, sulaman atau baju..."
+                }
                 className="cetaksu-search-input"
                 style={{ color: "#111312" }}
               />
@@ -653,7 +669,13 @@ export default function HomePage() {
                 >
                   Pembayaran Berjaya Diterima
                 </p>
-                <p style={{ margin: "6px 0 0", fontSize: "13px", color: "#2D332F" }}>
+                <p
+                  style={{
+                    margin: "6px 0 0",
+                    fontSize: "13px",
+                    color: "#2D332F",
+                  }}
+                >
                   Resit pembayaran akan dihantar ke e-mel pelanggan yang
                   dimasukkan semasa checkout. Tempahan hanya untuk ambil di kedai
                   — hubungi <strong>+60194138287</strong> jika ada pertanyaan.
@@ -682,7 +704,13 @@ export default function HomePage() {
                 >
                   Pembayaran Dibatalkan
                 </p>
-                <p style={{ margin: "6px 0 0", fontSize: "13px", color: "#444B46" }}>
+                <p
+                  style={{
+                    margin: "6px 0 0",
+                    fontSize: "13px",
+                    color: "#444B46",
+                  }}
+                >
                   Tiada caj dikenakan. Anda boleh cuba semula bila-bila masa.
                 </p>
               </>
@@ -698,364 +726,629 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* HERO BANNER (CERAH + TEKS JELAS) */}
-        <section
-          className="cetaksu-hero"
-          style={{
-            backgroundImage: activeBanner.imageUrl
-              ? `url("${activeBanner.imageUrl}")`
-              : "linear-gradient(130deg, #111312 0%, #19221C 50%, #3C4D3E 100%)",
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-            border: "1px solid rgba(255, 255, 255, 0.22)",
-            boxShadow: "0 18px 36px rgba(0, 0, 0, 0.25)",
-          }}
-        >
-          <div
-            className="cetaksu-hero-content"
-            style={{
-              background: "rgba(17, 19, 18, 0.52)",
-              backdropFilter: "blur(4px)",
-              border: "1px solid rgba(255, 255, 255, 0.16)",
-              padding: "20px 24px",
-              borderRadius: "16px",
-              maxWidth: "450px",
-            }}
-          >
-            <span
-              className="cetaksu-hero-tag"
+        {/* TAB 1: MENU PRODUK (JUALAN & TEMPAHAN SAHAJA) */}
+        {activeTab === "menu" && (
+          <>
+            <section
+              className="cetaksu-hero"
               style={{
-                background: "#FFFFFF",
-                color: "#111312",
-                fontWeight: 900,
+                backgroundImage: activeBanner.imageUrl
+                  ? `url("${activeBanner.imageUrl}")`
+                  : "linear-gradient(130deg, #111312 0%, #19221C 50%, #3C4D3E 100%)",
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+                border: "1px solid rgba(255, 255, 255, 0.22)",
+                boxShadow: "0 18px 36px rgba(0, 0, 0, 0.25)",
               }}
             >
-              {activeBanner.tag}
-            </span>
-            <h1
-              className="cetaksu-hero-title"
-              style={{
-                color: "#FFFFFF",
-                textShadow: "0 2px 10px rgba(0, 0, 0, 0.75)",
-              }}
-            >
-              {activeBanner.title}
-            </h1>
-            <p
-              className="cetaksu-hero-sub"
-              style={{
-                color: "#F3F7F4",
-                textShadow: "0 1px 8px rgba(0, 0, 0, 0.75)",
-              }}
-            >
-              {activeBanner.subtitle}
-            </p>
-
-            <div className="cetaksu-hero-actions">
-              <a
-                href="#katalog"
-                className="bal-btn-white"
-                style={{ padding: "11px 20px", fontSize: "13px" }}
-              >
-                <span>{activeBanner.ctaText}</span>
-                <ArrowRight size={15} />
-              </a>
-              <a
-                href="/katalog"
-                className="bal-btn-green"
+              <div
+                className="cetaksu-hero-content"
                 style={{
-                  padding: "11px 18px",
-                  fontSize: "13px",
-                  textDecoration: "none",
+                  background: "rgba(17, 19, 18, 0.52)",
+                  backdropFilter: "blur(4px)",
+                  border: "1px solid rgba(255, 255, 255, 0.16)",
+                  padding: "20px 24px",
+                  borderRadius: "16px",
+                  maxWidth: "450px",
                 }}
               >
-                Katalog Sahaja
-              </a>
-            </div>
-          </div>
-
-          {banners.length > 1 && (
-            <div className="cetaksu-dots">
-              {banners.map((b, idx) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  aria-label={`Banner ${idx + 1}`}
-                  onClick={() => setSlideIndex(idx)}
-                  className={`cetaksu-dot ${slideIndex === idx ? "active" : ""}`}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* INFO RINGKAS KEDAI */}
-        <section id="info-kedai" className="bal-store-strip">
-          <div className="bal-store-box">
-            <p
-              style={{
-                margin: 0,
-                fontSize: "10px",
-                fontWeight: 800,
-                letterSpacing: "0.08em",
-                color: "#9DB0A2",
-              }}
-            >
-              PERKHIDMATAN KEDAI
-            </p>
-            <p
-              style={{
-                margin: "4px 0 0",
-                fontSize: "13px",
-                fontWeight: 800,
-                color: "#FFFFFF",
-              }}
-            >
-              Sublimation, Merchandise & Sulaman
-            </p>
-            <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#C5D4C9" }}>
-              Termasuk cetakan baju & tempahan khas
-            </p>
-          </div>
-
-          <div className="bal-store-box">
-            <p
-              style={{
-                margin: 0,
-                fontSize: "10px",
-                fontWeight: 800,
-                letterSpacing: "0.08em",
-                color: "#9DB0A2",
-              }}
-            >
-              KATALOG MASA TERTENTU
-            </p>
-            <p
-              style={{
-                margin: "4px 0 0",
-                fontSize: "13px",
-                fontWeight: 800,
-                color: "#FFFFFF",
-              }}
-            >
-              Rujukan Katalog Sahaja
-            </p>
-            <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#C5D4C9" }}>
-              Lihat di halaman khas Katalog Sahaja
-            </p>
-          </div>
-
-          <div className="bal-store-box">
-            <p
-              style={{
-                margin: 0,
-                fontSize: "10px",
-                fontWeight: 800,
-                letterSpacing: "0.08em",
-                color: "#9DB0A2",
-              }}
-            >
-              TETAPAN KEDAI & PERTANYAAN
-            </p>
-            <p
-              style={{
-                margin: "4px 0 0",
-                fontSize: "13px",
-                fontWeight: 800,
-                color: "#FFFFFF",
-              }}
-            >
-              Ambil di Kedai Sahaja
-            </p>
-            <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#C5D4C9" }}>
-              Hubungi / WhatsApp: <strong>+60194138287</strong>
-            </p>
-          </div>
-        </section>
-
-        {/* BAR MENU PRODUK & KATEGORI */}
-        <section id="menu-produk" className="cetaksu-section">
-          <div className="bal-cat-bar">
-            <div className="cetaksu-section-head" style={{ marginBottom: "12px" }}>
-              <span
-                style={{
-                  fontSize: "11px",
-                  fontWeight: 900,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                  color: "#FFFFFF",
-                  borderLeft: "3px solid #3C4D3E",
-                  paddingLeft: "8px",
-                }}
-              >
-                Menu Produk Kedai
-              </span>
-              {selectedCategory !== "Semua" && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory("Semua")}
-                  className="bal-btn-green"
-                  style={{ padding: "5px 12px", fontSize: "11px" }}
-                >
-                  Tunjuk Semua
-                </button>
-              )}
-            </div>
-
-            <div className="cetaksu-cat-list">
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`bal-cat-pill ${
-                    selectedCategory === cat ? "is-active" : ""
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* PRODUK DIJUAL / TEMPAHAN */}
-        <section id="katalog" className="cetaksu-section">
-          <div className="cetaksu-section-head">
-            <h2 className="cetaksu-section-title" style={{ color: "#FFFFFF" }}>
-              {selectedCategory === "Semua"
-                ? "Menu Produk Dijual & Tempahan"
-                : `${selectedCategory} — Dijual & Tempahan`}
-            </h2>
-            <span
-              style={{
-                background: "#111312",
-                border: "1px solid rgba(255, 255, 255, 0.2)",
-                color: "#FFFFFF",
-                padding: "5px 13px",
-                borderRadius: "999px",
-                fontSize: "12px",
-                fontWeight: 800,
-              }}
-            >
-              {saleProducts.length} item
-            </span>
-          </div>
-
-          {loadingProducts ? (
-            <div className="cetaksu-grid">
-              {[1, 2, 3, 4].map((n) => (
-                <div
-                  key={n}
-                  className="bal-card"
+                <span
+                  className="cetaksu-hero-tag"
                   style={{
-                    height: "280px",
-                    background: "rgba(255,255,255,0.88)",
+                    background: "#FFFFFF",
+                    color: "#111312",
+                    fontWeight: 900,
                   }}
-                />
-              ))}
+                >
+                  {activeBanner.tag}
+                </span>
+                <h1
+                  className="cetaksu-hero-title"
+                  style={{
+                    color: "#FFFFFF",
+                    textShadow: "0 2px 10px rgba(0, 0, 0, 0.75)",
+                  }}
+                >
+                  {activeBanner.title}
+                </h1>
+                <p
+                  className="cetaksu-hero-sub"
+                  style={{
+                    color: "#F3F7F4",
+                    textShadow: "0 1px 8px rgba(0, 0, 0, 0.75)",
+                  }}
+                >
+                  {activeBanner.subtitle}
+                </p>
+
+                <div className="cetaksu-hero-actions">
+                  <a
+                    href="#senarai-jualan"
+                    className="bal-btn-white"
+                    style={{ padding: "11px 20px", fontSize: "13px" }}
+                  >
+                    <span>{activeBanner.ctaText}</span>
+                    <ArrowRight size={15} />
+                  </a>
+                </div>
+              </div>
+
+              {banners.length > 1 && (
+                <div className="cetaksu-dots">
+                  {banners.map((b, idx) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      aria-label={`Banner ${idx + 1}`}
+                      onClick={() => setSlideIndex(idx)}
+                      className={`cetaksu-dot ${
+                        slideIndex === idx ? "active" : ""
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="cetaksu-section">
+              <div className="bal-cat-bar">
+                <div
+                  className="cetaksu-section-head"
+                  style={{ marginBottom: "12px" }}
+                >
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      fontWeight: 900,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                      color: "#FFFFFF",
+                      borderLeft: "3px solid #3C4D3E",
+                      paddingLeft: "8px",
+                    }}
+                  >
+                    Kategori Produk Kedai
+                  </span>
+                  {selectedCategory !== "Semua" && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory("Semua")}
+                      className="bal-btn-green"
+                      style={{ padding: "5px 12px", fontSize: "11px" }}
+                    >
+                      Tunjuk Semua
+                    </button>
+                  )}
+                </div>
+
+                <div className="cetaksu-cat-list">
+                  {CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`bal-cat-pill ${
+                        selectedCategory === cat ? "is-active" : ""
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section id="senarai-jualan" className="cetaksu-section">
+              <div className="cetaksu-section-head">
+                <h2 className="cetaksu-section-title" style={{ color: "#FFFFFF" }}>
+                  {selectedCategory === "Semua"
+                    ? "Menu Produk Dijual & Tempahan"
+                    : `${selectedCategory} — Dijual & Tempahan`}
+                </h2>
+                <span
+                  style={{
+                    background: "#111312",
+                    border: "1px solid rgba(255, 255, 255, 0.2)",
+                    color: "#FFFFFF",
+                    padding: "5px 13px",
+                    borderRadius: "999px",
+                    fontSize: "12px",
+                    fontWeight: 800,
+                  }}
+                >
+                  {saleProducts.length} item
+                </span>
+              </div>
+
+              {loadingProducts ? (
+                <div className="cetaksu-grid">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div
+                      key={n}
+                      className="bal-card"
+                      style={{
+                        height: "280px",
+                        background: "rgba(255,255,255,0.88)",
+                      }}
+                    />
+                  ))}
+                </div>
+              ) : saleProducts.length === 0 ? (
+                <div
+                  className="admin-box"
+                  style={{
+                    marginTop: "16px",
+                    textAlign: "center",
+                    background: "#FFFFFF",
+                    color: "#111312",
+                    border: "2px solid #111312",
+                  }}
+                >
+                  <p style={{ margin: 0, fontWeight: 900, color: "#111312" }}>
+                    Tiada produk jualan dalam kategori ini buat masa ini.
+                  </p>
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: "12px",
+                      color: "#3C4D3E",
+                      fontWeight: 700,
+                    }}
+                  >
+                    Sila pilih kategori lain atau hubungi{" "}
+                    <strong>+60194138287</strong> untuk pertanyaan.
+                  </p>
+                </div>
+              ) : (
+                <div className="cetaksu-grid">
+                  {saleProducts.map((product) => (
+                    <div
+                      key={product.id}
+                      onClick={() => openProductModal(product)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ")
+                          openProductModal(product);
+                      }}
+                      className="bal-card"
+                    >
+                      <div
+                        className="cetaksu-thumb"
+                        style={{ background: "#F3F5F4" }}
+                      >
+                        {product.imageUrl ? (
+                          <img src={product.imageUrl} alt={product.name} />
+                        ) : (
+                          <span
+                            style={{
+                              fontSize: "12px",
+                              fontWeight: 700,
+                              color: "#556159",
+                            }}
+                          >
+                            Tiada Gambar
+                          </span>
+                        )}
+                        <span
+                          className="cetaksu-badge"
+                          style={{
+                            background: "#111312",
+                            color: "#FFFFFF",
+                          }}
+                        >
+                          {product.category}
+                        </span>
+                      </div>
+
+                      <div
+                        className="cetaksu-card-body"
+                        style={{ background: "#FFFFFF" }}
+                      >
+                        <p
+                          className="cetaksu-card-title"
+                          style={{ color: "#111312" }}
+                        >
+                          {product.name}
+                        </p>
+                        <div className="cetaksu-card-foot">
+                          <span
+                            className="cetaksu-price"
+                            style={{ color: "#111312" }}
+                          >
+                            RM {product.price.toFixed(2)}
+                          </span>
+                          <span
+                            style={{
+                              background: "#3C4D3E",
+                              color: "#FFFFFF",
+                              borderRadius: "999px",
+                              padding: "5px 14px",
+                              fontSize: "12px",
+                              fontWeight: 800,
+                            }}
+                          >
+                            Pilih
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {/* TAB 2: KATALOG SAHAJA (PAPARAN KATALOG MASA TERTENTU SAHAJA) */}
+        {activeTab === "katalog" && (
+          <section className="cetaksu-section" style={{ marginTop: 0 }}>
+            <div className="bal-cat-bar" style={{ marginBottom: "18px" }}>
+              <div
+                className="cetaksu-section-head"
+                style={{ marginBottom: "10px" }}
+              >
+                <div>
+                  <h1
+                    style={{
+                      margin: 0,
+                      fontSize: "22px",
+                      fontWeight: 900,
+                      color: "#FFFFFF",
+                    }}
+                  >
+                    Katalog Sahaja (Masa Tertentu)
+                  </h1>
+                  <p
+                    style={{
+                      margin: "4px 0 0",
+                      fontSize: "12px",
+                      color: "#C5D4C9",
+                    }}
+                  >
+                    Paparan katalog untuk masa tertentu / rujukan sahaja — tiada
+                    jualan terus di web.
+                  </p>
+                </div>
+                {selectedCategory !== "Semua" && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory("Semua")}
+                    className="bal-btn-green"
+                    style={{ padding: "5px 12px", fontSize: "11px" }}
+                  >
+                    Tunjuk Semua
+                  </button>
+                )}
+              </div>
+
+              <div className="cetaksu-cat-list">
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`bal-cat-pill ${
+                      selectedCategory === cat ? "is-active" : ""
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
             </div>
-          ) : saleProducts.length === 0 ? (
-            <div
-              className="admin-box"
-              style={{
-                marginTop: "16px",
-                textAlign: "center",
-                background: "#FFFFFF",
-                color: "#111312",
-                border: "2px solid #111312",
-              }}
-            >
-              <p style={{ margin: 0, fontWeight: 900, color: "#111312" }}>
-                Tiada produk jualan dalam kategori ini buat masa ini.
+
+            {loadingProducts ? (
+              <p style={{ color: "#DCE4DE", fontSize: "14px" }}>
+                Memuatkan katalog...
               </p>
-              <p
+            ) : catalogOnlyProducts.length === 0 ? (
+              <div
                 style={{
-                  margin: "6px 0 0",
-                  fontSize: "12px",
-                  color: "#3C4D3E",
-                  fontWeight: 700,
+                  background: "#111312",
+                  border: "1px solid #2A342D",
+                  borderRadius: "16px",
+                  padding: "22px",
+                  textAlign: "center",
+                  fontSize: "13px",
+                  color: "#C5D4C9",
                 }}
               >
-                Sila pilih kategori lain atau hubungi{" "}
-                <strong>+60194138287</strong> untuk pertanyaan.
-              </p>
-            </div>
-          ) : (
-            <div className="cetaksu-grid">
-              {saleProducts.map((product) => (
-                <div
-                  key={product.id}
-                  onClick={() => openProductModal(product)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ")
-                      openProductModal(product);
-                  }}
-                  className="bal-card"
-                >
-                  <div className="cetaksu-thumb" style={{ background: "#F3F5F4" }}>
-                    {product.imageUrl ? (
-                      <img src={product.imageUrl} alt={product.name} />
-                    ) : (
-                      <span
-                        style={{
-                          fontSize: "12px",
-                          fontWeight: 700,
-                          color: "#556159",
-                        }}
-                      >
-                        Tiada Gambar
-                      </span>
-                    )}
-                    <span
-                      className="cetaksu-badge"
-                      style={{
-                        background: "#111312",
-                        color: "#FFFFFF",
-                      }}
-                    >
-                      {product.category}
-                    </span>
-                  </div>
-
+                Tiada item katalog masa tertentu buat masa ini. Hubungi{" "}
+                <strong style={{ color: "#FFFFFF" }}>+60194138287</strong>{" "}
+                untuk rujukan koleksi kedai.
+              </div>
+            ) : (
+              <div className="cetaksu-grid">
+                {catalogOnlyProducts.map((item) => (
                   <div
-                    className="cetaksu-card-body"
-                    style={{ background: "#FFFFFF" }}
+                    key={item.id}
+                    onClick={() => openProductModal(item)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ")
+                        openProductModal(item);
+                    }}
+                    className="bal-card"
                   >
-                    <p
-                      className="cetaksu-card-title"
-                      style={{ color: "#111312" }}
+                    <div
+                      className="cetaksu-thumb"
+                      style={{ background: "#F3F5F4" }}
                     >
-                      {product.name}
-                    </p>
-                    <div className="cetaksu-card-foot">
+                      {item.imageUrl ? (
+                        <img src={item.imageUrl} alt={item.name} />
+                      ) : (
+                        <span
+                          style={{
+                            fontSize: "12px",
+                            fontWeight: 700,
+                            color: "#556159",
+                          }}
+                        >
+                          Tiada Gambar
+                        </span>
+                      )}
                       <span
-                        className="cetaksu-price"
-                        style={{ color: "#111312" }}
-                      >
-                        RM {product.price.toFixed(2)}
-                      </span>
-                      <span
+                        className="cetaksu-badge"
                         style={{
                           background: "#3C4D3E",
                           color: "#FFFFFF",
-                          borderRadius: "999px",
-                          padding: "5px 14px",
-                          fontSize: "12px",
-                          fontWeight: 800,
                         }}
                       >
-                        Pilih
+                        Katalog Sahaja
                       </span>
                     </div>
+
+                    <div
+                      className="cetaksu-card-body"
+                      style={{ background: "#FFFFFF" }}
+                    >
+                      <p
+                        className="cetaksu-card-title"
+                        style={{ color: "#111312" }}
+                      >
+                        {item.name}
+                      </p>
+                      <p
+                        style={{
+                          margin: "4px 0 0",
+                          fontSize: "11px",
+                          color: "#525C55",
+                          fontWeight: 700,
+                        }}
+                      >
+                        {item.category}
+                        {item.periodLabel ? ` • ${item.periodLabel}` : ""}
+                      </p>
+                      <div
+                        className="cetaksu-card-foot"
+                        style={{ marginTop: "10px" }}
+                      >
+                        <span
+                          style={{
+                            fontSize: "12px",
+                            fontWeight: 800,
+                            color: "#3C4D3E",
+                          }}
+                        >
+                          {item.price > 0
+                            ? `Rujukan RM ${item.price.toFixed(2)}`
+                            : "Rujukan Katalog"}
+                        </span>
+                        <span
+                          style={{
+                            background: "#111312",
+                            color: "#FFFFFF",
+                            borderRadius: "999px",
+                            padding: "5px 12px",
+                            fontSize: "11px",
+                            fontWeight: 800,
+                          }}
+                        >
+                          Lihat Info
+                        </span>
+                      </div>
+                    </div>
                   </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 3: INFO KEDAI SAHAJA */}
+        {activeTab === "info" && (
+          <section className="cetaksu-section" style={{ marginTop: 0 }}>
+            <div
+              style={{
+                background: "#111312",
+                border: "1px solid #262C28",
+                borderRadius: "20px",
+                padding: "24px",
+                boxShadow: "0 16px 34px rgba(0, 0, 0, 0.3)",
+              }}
+            >
+              <h1
+                style={{
+                  margin: 0,
+                  fontSize: "24px",
+                  fontWeight: 900,
+                  color: "#FFFFFF",
+                }}
+              >
+                Info Kedai CETAKSU
+              </h1>
+              <p
+                style={{
+                  margin: "6px 0 0",
+                  fontSize: "13px",
+                  color: "#C5D4C9",
+                }}
+              >
+                Maklumat ringkas perkhidmatan kedai, pengambilan tempahan dan
+                saluran pertanyaan.
+              </p>
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+                  gap: "14px",
+                  marginTop: "20px",
+                }}
+              >
+                <div
+                  style={{
+                    background: "#181C1A",
+                    border: "1px solid #2A342D",
+                    borderLeft: "4px solid #3C4D3E",
+                    borderRadius: "14px",
+                    padding: "16px",
+                  }}
+                >
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      letterSpacing: "0.06em",
+                      color: "#9DB0A2",
+                    }}
+                  >
+                    PERKHIDMATAN KEDAI
+                  </p>
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: "15px",
+                      fontWeight: 800,
+                      color: "#FFFFFF",
+                    }}
+                  >
+                    Sublimation, Merchandise & Sulaman
+                  </p>
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: "13px",
+                      lineHeight: 1.55,
+                      color: "#D2DDD5",
+                    }}
+                  >
+                    Termasuk cetakan baju, DTF, silkscreen, dan tempahan khas.
+                  </p>
                 </div>
-              ))}
+
+                <div
+                  style={{
+                    background: "#181C1A",
+                    border: "1px solid #2A342D",
+                    borderLeft: "4px solid #3C4D3E",
+                    borderRadius: "14px",
+                    padding: "16px",
+                  }}
+                >
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      letterSpacing: "0.06em",
+                      color: "#9DB0A2",
+                    }}
+                  >
+                    PENGAMBILAN TEMPAHAN
+                  </p>
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: "15px",
+                      fontWeight: 800,
+                      color: "#FFFFFF",
+                    }}
+                  >
+                    Ambil di Kedai Sahaja
+                  </p>
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: "13px",
+                      lineHeight: 1.55,
+                      color: "#D2DDD5",
+                    }}
+                  >
+                    Tiada penghantaran ke rumah. Tempahan diambil terus di
+                    kedai.
+                  </p>
+                </div>
+
+                <div
+                  style={{
+                    background: "#181C1A",
+                    border: "1px solid #2A342D",
+                    borderLeft: "4px solid #3C4D3E",
+                    borderRadius: "14px",
+                    padding: "16px",
+                  }}
+                >
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      letterSpacing: "0.06em",
+                      color: "#9DB0A2",
+                    }}
+                  >
+                    HUBUNGI / WHATSAPP
+                  </p>
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: "15px",
+                      fontWeight: 800,
+                      color: "#FFFFFF",
+                    }}
+                  >
+                    +60194138287
+                  </p>
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: "13px",
+                      lineHeight: 1.55,
+                      color: "#D2DDD5",
+                    }}
+                  >
+                    Hubungi nombor ini untuk sebarang pertanyaan tempahan atau
+                    katalog.
+                  </p>
+                </div>
+              </div>
             </div>
-          )}
-        </section>
+          </section>
+        )}
       </main>
 
       {/* FOOTER HITAM (#111312) */}
@@ -1091,7 +1384,7 @@ export default function HomePage() {
         </div>
       </footer>
 
-      {/* MODAL PRODUK */}
+      {/* MODAL PRODUK / KATALOG */}
       {activeProduct && (
         <div className="cetaksu-backdrop">
           <div
@@ -1116,11 +1409,16 @@ export default function HomePage() {
               style={{
                 position: "static",
                 display: "inline-block",
-                background: "#111312",
+                background:
+                  activeProduct.listingType === "catalog_only"
+                    ? "#3C4D3E"
+                    : "#111312",
                 color: "#FFFFFF",
               }}
             >
-              {activeProduct.category}
+              {activeProduct.listingType === "catalog_only"
+                ? `Katalog Sahaja • ${activeProduct.category}`
+                : activeProduct.category}
             </span>
             <h2
               style={{
@@ -1162,155 +1460,222 @@ export default function HomePage() {
                 }}
               >
                 <div>
-                  <p
-                    style={{
-                      margin: 0,
-                      fontSize: "22px",
-                      fontWeight: 900,
-                      color: "#3C4D3E",
-                    }}
-                  >
-                    RM {activeProduct.price.toFixed(2)}
-                  </p>
-                  <p
-                    style={{
-                      margin: "10px 0 18px",
-                      fontSize: "14px",
-                      lineHeight: 1.6,
-                      color: "#333A35",
-                    }}
-                  >
-                    {activeProduct.description}
-                  </p>
-
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: "12px",
-                      fontWeight: 800,
-                      textTransform: "uppercase",
-                      color: "#111312",
-                    }}
-                  >
-                    Pilih Saiz
-                  </label>
-                  <div className="cetaksu-size-row">
-                    {(activeProduct.sizes || DEFAULT_SIZES).map((sz) => (
-                      <button
-                        key={sz}
-                        type="button"
-                        onClick={() => setSelectedSize(sz)}
-                        className={`bal-size-chip ${
-                          selectedSize === sz ? "is-active" : ""
-                        }`}
-                      >
-                        {sz}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div
-                    style={{
-                      marginTop: "18px",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "14px",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: "12px",
-                        fontWeight: 800,
-                        textTransform: "uppercase",
-                        color: "#111312",
-                      }}
-                    >
-                      Kuantiti
-                    </span>
-                    <div
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        border: "1px solid #111312",
-                        borderRadius: "10px",
-                        background: "#FFFFFF",
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                        className="btn-icon-modern"
+                  {activeProduct.listingType === "catalog_only" ? (
+                    <>
+                      <p
                         style={{
-                          border: "none",
-                          width: "34px",
-                          height: "34px",
-                          color: "#111312",
-                        }}
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <span
-                        style={{
-                          padding: "0 14px",
-                          fontSize: "14px",
+                          margin: 0,
+                          fontSize: "18px",
                           fontWeight: 900,
-                          color: "#111312",
+                          color: "#3C4D3E",
                         }}
                       >
-                        {quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setQuantity((q) => q + 1)}
-                        className="btn-icon-modern"
+                        {activeProduct.price > 0
+                          ? `Harga Rujukan: RM ${activeProduct.price.toFixed(2)}`
+                          : "Paparan Katalog Masa Tertentu"}
+                      </p>
+                      {activeProduct.periodLabel && (
+                        <p
+                          style={{
+                            margin: "6px 0 0",
+                            fontSize: "12px",
+                            fontWeight: 800,
+                            color: "#111312",
+                          }}
+                        >
+                          Tempoh: {activeProduct.periodLabel}
+                        </p>
+                      )}
+                      <p
                         style={{
-                          border: "none",
-                          width: "34px",
-                          height: "34px",
+                          margin: "12px 0 0",
+                          fontSize: "14px",
+                          lineHeight: 1.6,
+                          color: "#333A35",
+                        }}
+                      >
+                        {activeProduct.description}
+                      </p>
+                      <div
+                        style={{
+                          marginTop: "14px",
+                          padding: "12px",
+                          borderRadius: "12px",
+                          background: "#F4F7F5",
+                          borderLeft: "4px solid #3C4D3E",
+                          fontSize: "12px",
                           color: "#111312",
                         }}
                       >
-                        <Plus size={14} />
-                      </button>
-                    </div>
-                  </div>
+                        Item ini dipaparkan untuk rujukan katalog masa tertentu
+                        sahaja (tiada jualan terus di web). Hubungi{" "}
+                        <strong>+60194138287</strong> untuk pertanyaan.
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p
+                        style={{
+                          margin: 0,
+                          fontSize: "22px",
+                          fontWeight: 900,
+                          color: "#3C4D3E",
+                        }}
+                      >
+                        RM {activeProduct.price.toFixed(2)}
+                      </p>
+                      <p
+                        style={{
+                          margin: "10px 0 18px",
+                          fontSize: "14px",
+                          lineHeight: 1.6,
+                          color: "#333A35",
+                        }}
+                      >
+                        {activeProduct.description}
+                      </p>
 
-                  <div style={{ marginTop: "18px" }}>
-                    <label
-                      style={{
-                        display: "block",
-                        fontSize: "12px",
-                        fontWeight: 800,
-                        textTransform: "uppercase",
-                        color: "#111312",
-                      }}
-                    >
-                      Catatan Tempahan (Pilihan)
-                    </label>
-                    <input
-                      type="text"
-                      value={orderNote}
-                      onChange={(e) => setOrderNote(e.target.value)}
-                      placeholder="Contoh: Nama sulaman, rekaan sublimation, atau catatan"
-                      className="cetaksu-input"
-                      style={{
-                        marginTop: "8px",
-                        borderColor: "#C8D1CB",
-                        color: "#111312",
-                      }}
-                    />
-                  </div>
+                      <label
+                        style={{
+                          display: "block",
+                          fontSize: "12px",
+                          fontWeight: 800,
+                          textTransform: "uppercase",
+                          color: "#111312",
+                        }}
+                      >
+                        Pilih Saiz
+                      </label>
+                      <div className="cetaksu-size-row">
+                        {(activeProduct.sizes || DEFAULT_SIZES).map((sz) => (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => setSelectedSize(sz)}
+                            className={`bal-size-chip ${
+                              selectedSize === sz ? "is-active" : ""
+                            }`}
+                          >
+                            {sz}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div
+                        style={{
+                          marginTop: "18px",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "14px",
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: "12px",
+                            fontWeight: 800,
+                            textTransform: "uppercase",
+                            color: "#111312",
+                          }}
+                        >
+                          Kuantiti
+                        </span>
+                        <div
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            border: "1px solid #111312",
+                            borderRadius: "10px",
+                            background: "#FFFFFF",
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                            className="btn-icon-modern"
+                            style={{
+                              border: "none",
+                              width: "34px",
+                              height: "34px",
+                              color: "#111312",
+                            }}
+                          >
+                            <Minus size={14} />
+                          </button>
+                          <span
+                            style={{
+                              padding: "0 14px",
+                              fontSize: "14px",
+                              fontWeight: 900,
+                              color: "#111312",
+                            }}
+                          >
+                            {quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setQuantity((q) => q + 1)}
+                            className="btn-icon-modern"
+                            style={{
+                              border: "none",
+                              width: "34px",
+                              height: "34px",
+                              color: "#111312",
+                            }}
+                          >
+                            <Plus size={14} />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div style={{ marginTop: "18px" }}>
+                        <label
+                          style={{
+                            display: "block",
+                            fontSize: "12px",
+                            fontWeight: 800,
+                            textTransform: "uppercase",
+                            color: "#111312",
+                          }}
+                        >
+                          Catatan Tempahan (Pilihan)
+                        </label>
+                        <input
+                          type="text"
+                          value={orderNote}
+                          onChange={(e) => setOrderNote(e.target.value)}
+                          placeholder="Contoh: Nama sulaman, rekaan sublimation, atau catatan"
+                          className="cetaksu-input"
+                          style={{
+                            marginTop: "8px",
+                            borderColor: "#C8D1CB",
+                            color: "#111312",
+                          }}
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleAddToCart}
-                  className="bal-btn-green"
-                  style={{ padding: "14px 20px", fontSize: "14px" }}
-                >
-                  Tambah ke Troli — RM{" "}
-                  {(activeProduct.price * quantity).toFixed(2)}
-                </button>
+                {activeProduct.listingType === "catalog_only" ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveProduct(null)}
+                    className="bal-btn-green"
+                    style={{ padding: "14px 20px", fontSize: "14px" }}
+                  >
+                    Tutup Katalog
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleAddToCart}
+                    className="bal-btn-green"
+                    style={{ padding: "14px 20px", fontSize: "14px" }}
+                  >
+                    Tambah ke Troli — RM{" "}
+                    {(activeProduct.price * quantity).toFixed(2)}
+                  </button>
+                )}
               </div>
             </div>
           </div>
