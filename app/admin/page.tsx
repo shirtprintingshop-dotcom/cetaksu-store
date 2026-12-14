@@ -806,6 +806,131 @@ export default function AdminPage() {
     `}</style>
   );
 
+  const renderAddProductForm = () => (
+    <form onSubmit={handleAddProduct} className="cetaksu-panel">
+      <h2 style={{ margin: "0 0 4px", fontSize: "17px", fontWeight: 900 }}>
+        Tambah / Padam Produk & Item Katalog
+      </h2>
+      <p style={{ margin: "0 0 12px", fontSize: "12px", color: "#9DB0A2" }}>
+        Tambah produk jualan atau item katalog baru ke Firestore &amp;
+        Cloudinary.
+      </p>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+          gap: "12px",
+        }}
+      >
+        <input
+          type="text"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Nama produk / baju / merchandise / sulaman"
+          className="cetaksu-dark-input"
+        />
+
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="cetaksu-dark-select"
+        >
+          {availableCategoryNames.map((cat) => (
+            <option key={cat} value={cat}>
+              {cat}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={listingType}
+          onChange={(e) => setListingType(e.target.value as ListingType)}
+          className="cetaksu-dark-select"
+        >
+          <option value="sale">Untuk Dijual / Tempah (Masuk Troli)</option>
+          <option value="catalog_only">
+            Katalog Sahaja (Masa Tertentu / Tiada Jualan)
+          </option>
+        </select>
+
+        <input
+          type="number"
+          step="0.01"
+          required={listingType === "sale"}
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          placeholder={
+            listingType === "catalog_only"
+              ? "Harga rujukan (pilihan)"
+              : "Harga (RM)"
+          }
+          className="cetaksu-dark-input"
+        />
+
+        {listingType === "catalog_only" && (
+          <input
+            type="text"
+            value={periodLabel}
+            onChange={(e) => setPeriodLabel(e.target.value)}
+            placeholder="Tempoh katalog (cth: Koleksi Disember 2026)"
+            className="cetaksu-dark-input"
+            style={{ gridColumn: "1 / -1" }}
+          />
+        )}
+
+        <input
+          type="file"
+          accept="image/*"
+          onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+          className="cetaksu-dark-input"
+          style={{
+            gridColumn: "1 / -1",
+            padding: "8px 12px",
+            fontSize: "12px",
+          }}
+        />
+
+        <textarea
+          rows={2}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Penerangan produk, jenis kain sublimation, sulaman, atau merchandise"
+          className="cetaksu-dark-textarea"
+          style={{ gridColumn: "1 / -1" }}
+        />
+
+        {statusMsg && (
+          <p
+            style={{
+              gridColumn: "1 / -1",
+              margin: 0,
+              fontSize: "12px",
+              fontWeight: 700,
+              color: "#A7F3D0",
+            }}
+          >
+            {statusMsg}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="cetaksu-btn-green"
+          style={{
+            gridColumn: "1 / -1",
+            padding: "11px 18px",
+            fontSize: "13px",
+          }}
+        >
+          {saving ? "Sedang Muat Naik & Simpan..." : "Simpan Produk"}
+        </button>
+      </div>
+    </form>
+  );
+
   if (loadingAuth) {
     return (
       <div
@@ -1154,7 +1279,7 @@ export default function AdminPage() {
               </a>
               <button
                 type="button"
-                onClick={() => setActiveTab("products")}
+                onClick={() => setActiveTab("production")}
                 className="cetaksu-sub-btn"
               >
                 <span>Tambah / Padam Produk</span>
@@ -1183,14 +1308,14 @@ export default function AdminPage() {
                 onClick={() => setActiveTab("production")}
                 className="cetaksu-sub-btn"
               >
-                <span>Sublimation, Merchandise, Sulaman</span>
+                <span>Tambah Produk &amp; Cetakan</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("production")}
                 className="cetaksu-sub-btn"
               >
-                <span>DTF & Silkscreen</span>
+                <span>Sublimation, Sulaman &amp; DTF</span>
               </button>
             </div>
           </div>
@@ -1224,14 +1349,14 @@ export default function AdminPage() {
                 onClick={() => setActiveTab("settings")}
                 className="cetaksu-sub-btn"
               >
-                <span>Profil & Info Kedai</span>
+                <span>Profil &amp; Info Kedai</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("settings")}
                 className="cetaksu-sub-btn"
               >
-                <span>Waktu Operasi & Notis</span>
+                <span>Waktu Operasi &amp; Notis</span>
               </button>
             </div>
           </div>
@@ -1739,12 +1864,12 @@ export default function AdminPage() {
             <div
               style={{ display: "flex", flexDirection: "column", gap: "16px" }}
             >
-              {/* TAMBAH / SUSUN / BUANG KATEGORI PRODUK & KATALOG */}
+              {/* SUSUN / TAMBAH / BUANG KATEGORI PRODUK & KATALOG */}
               <div className="cetaksu-panel">
                 <h2
                   style={{ margin: "0 0 4px", fontSize: "16px", fontWeight: 900 }}
                 >
-                  Susun, Tambah & Buang Kategori Produk & Katalog
+                  Susun, Tambah &amp; Buang Kategori Produk &amp; Katalog
                 </h2>
                 <p
                   style={{
@@ -1791,7 +1916,7 @@ export default function AdminPage() {
                       className="cetaksu-btn-ghost"
                       style={{ padding: "9px 14px" }}
                     >
-                      Aktifkan Susunan & Buang Untuk Semua
+                      Aktifkan Susunan &amp; Buang Untuk Semua
                     </button>
                   )}
                 </form>
@@ -1919,145 +2044,30 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <form onSubmit={handleAddProduct} className="cetaksu-panel">
-                <h2
-                  style={{
-                    margin: "0 0 12px",
-                    fontSize: "17px",
-                    fontWeight: 900,
-                  }}
-                >
-                  Tambah / Padam Produk & Item Katalog
-                </h2>
-
+              <div className="cetaksu-panel">
                 <div
                   style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                    gap: "12px",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                    marginBottom: "12px",
                   }}
                 >
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Nama produk / baju / merchandise / sulaman"
-                    className="cetaksu-dark-input"
-                  />
-
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="cetaksu-dark-select"
-                  >
-                    {availableCategoryNames.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={listingType}
-                    onChange={(e) =>
-                      setListingType(e.target.value as ListingType)
-                    }
-                    className="cetaksu-dark-select"
-                  >
-                    <option value="sale">
-                      Untuk Dijual / Tempah (Masuk Troli)
-                    </option>
-                    <option value="catalog_only">
-                      Katalog Sahaja (Masa Tertentu / Tiada Jualan)
-                    </option>
-                  </select>
-
-                  <input
-                    type="number"
-                    step="0.01"
-                    required={listingType === "sale"}
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                    placeholder={
-                      listingType === "catalog_only"
-                        ? "Harga rujukan (pilihan)"
-                        : "Harga (RM)"
-                    }
-                    className="cetaksu-dark-input"
-                  />
-
-                  {listingType === "catalog_only" && (
-                    <input
-                      type="text"
-                      value={periodLabel}
-                      onChange={(e) => setPeriodLabel(e.target.value)}
-                      placeholder="Tempoh katalog (cth: Koleksi Disember 2026)"
-                      className="cetaksu-dark-input"
-                      style={{ gridColumn: "1 / -1" }}
-                    />
-                  )}
-
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setImageFile(e.target.files?.[0] || null)}
-                    className="cetaksu-dark-input"
-                    style={{
-                      gridColumn: "1 / -1",
-                      padding: "8px 12px",
-                      fontSize: "12px",
-                    }}
-                  />
-
-                  <textarea
-                    rows={2}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Penerangan produk, jenis kain sublimation, sulaman, atau merchandise"
-                    className="cetaksu-dark-textarea"
-                    style={{ gridColumn: "1 / -1" }}
-                  />
-
-                  {statusMsg && (
-                    <p
-                      style={{
-                        gridColumn: "1 / -1",
-                        margin: 0,
-                        fontSize: "12px",
-                        fontWeight: 700,
-                        color: "#A7F3D0",
-                      }}
-                    >
-                      {statusMsg}
-                    </p>
-                  )}
-
+                  <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 900 }}>
+                    Senarai Produk &amp; Katalog ({products.length})
+                  </h3>
                   <button
-                    type="submit"
-                    disabled={saving}
+                    type="button"
+                    onClick={() => setActiveTab("production")}
                     className="cetaksu-btn-green"
-                    style={{
-                      gridColumn: "1 / -1",
-                      padding: "11px 18px",
-                      fontSize: "13px",
-                    }}
+                    style={{ padding: "7px 13px" }}
                   >
-                    {saving ? "Sedang Muat Naik & Simpan..." : "Simpan Produk"}
+                    + Tambah Produk (Produksi &amp; Cetak)
                   </button>
                 </div>
-              </form>
 
-              <div className="cetaksu-panel">
-                <h3
-                  style={{
-                    margin: "0 0 12px",
-                    fontSize: "16px",
-                    fontWeight: 900,
-                  }}
-                >
-                  Senarai Produk & Katalog ({products.length})
-                </h3>
                 <div
                   style={{
                     display: "grid",
@@ -2194,7 +2204,7 @@ export default function AdminPage() {
               <h2
                 style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 900 }}
               >
-                Iklan / Promosi & Pengurusan Banner
+                Iklan / Promosi &amp; Pengurusan Banner
               </h2>
 
               <div
@@ -2408,57 +2418,66 @@ export default function AdminPage() {
           )}
 
           {activeTab === "production" && (
-            <div className="cetaksu-panel">
-              <h2
-                style={{ margin: "0 0 8px", fontSize: "17px", fontWeight: 900 }}
-              >
-                Produksi & Cetak (Sublimation, Merchandise, Sulaman, DTF &
-                Silkscreen)
-              </h2>
-              <p
-                style={{
-                  margin: "0 0 14px",
-                  fontSize: "12px",
-                  color: "#9DB0A2",
-                }}
-              >
-                Rujukan perkhidmatan cetakan & produk yang ditawarkan di kedai.
-              </p>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: "12px",
-                }}
-              >
-                {[
-                  {
-                    title: "Sublimation",
-                    desc: "Baju & jersi sublimasi warna penuh",
-                  },
-                  {
-                    title: "Merchandise",
-                    desc: "Item promosi & cenderamata kedai",
-                  },
-                  { title: "Sulaman", desc: "Sulaman logo & nama kemas" },
-                ].map((m) => (
-                  <div key={m.title} className="cetaksu-kpi">
-                    <p
-                      style={{ margin: 0, fontWeight: 900, fontSize: "14px" }}
-                    >
-                      {m.title}
-                    </p>
-                    <p
-                      style={{
-                        margin: "4px 0 0",
-                        fontSize: "12px",
-                        color: "#9DB0A2",
-                      }}
-                    >
-                      {m.desc}
-                    </p>
-                  </div>
-                ))}
+            <div
+              style={{ display: "flex", flexDirection: "column", gap: "16px" }}
+            >
+              {renderAddProductForm()}
+
+              <div className="cetaksu-panel">
+                <h3
+                  style={{
+                    margin: "0 0 8px",
+                    fontSize: "16px",
+                    fontWeight: 900,
+                  }}
+                >
+                  Rujukan Produksi &amp; Cetak
+                </h3>
+                <p
+                  style={{
+                    margin: "0 0 14px",
+                    fontSize: "12px",
+                    color: "#9DB0A2",
+                  }}
+                >
+                  Perkhidmatan cetakan &amp; produk yang ditawarkan di kedai.
+                </p>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                    gap: "12px",
+                  }}
+                >
+                  {[
+                    {
+                      title: "Sublimation",
+                      desc: "Baju & jersi sublimasi warna penuh",
+                    },
+                    {
+                      title: "Merchandise",
+                      desc: "Item promosi & cenderamata kedai",
+                    },
+                    { title: "Sulaman", desc: "Sulaman logo & nama kemas" },
+                  ].map((m) => (
+                    <div key={m.title} className="cetaksu-kpi">
+                      <p
+                        style={{ margin: 0, fontWeight: 900, fontSize: "14px" }}
+                      >
+                        {m.title}
+                      </p>
+                      <p
+                        style={{
+                          margin: "4px 0 0",
+                          fontSize: "12px",
+                          color: "#9DB0A2",
+                        }}
+                      >
+                        {m.desc}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}
@@ -2568,7 +2587,7 @@ export default function AdminPage() {
               <h2
                 style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 900 }}
               >
-                Tetapan Kedai — Profil, Waktu Operasi & Notis
+                Tetapan Kedai — Profil, Waktu Operasi &amp; Notis
               </h2>
               <div
                 style={{ display: "flex", flexDirection: "column", gap: "12px" }}
@@ -2639,7 +2658,7 @@ export default function AdminPage() {
               }}
             >
               <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 900 }}>
-                Katalog & Produk Kedai
+                Katalog &amp; Produk Kedai
               </h3>
               <span
                 style={{ fontSize: "11px", color: "#9DB0A2", fontWeight: 700 }}
@@ -2719,7 +2738,7 @@ export default function AdminPage() {
 
             <button
               type="button"
-              onClick={() => setActiveTab("products")}
+              onClick={() => setActiveTab("production")}
               className="cetaksu-btn-ghost"
               style={{ width: "100%", padding: "8px 12px", marginTop: "12px" }}
             >
