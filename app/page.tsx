@@ -14,7 +14,6 @@ import {
   collection,
   getDocs,
   onSnapshot,
-  orderBy,
   query,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -124,12 +123,21 @@ export default function HomePage() {
   } | null>(null);
 
   useEffect(() => {
-    const q = query(collection(db, "categories"), orderBy("name", "asc"));
+    const q = query(collection(db, "categories"));
     const unsub = onSnapshot(q, (snap) => {
-      const names = snap.docs
-        .map((d) => String(d.data().name || "").trim())
-        .filter((n) => n.length > 0);
-      setFirestoreCategories(names);
+      const ordered = snap.docs
+        .map((d, index) => {
+          const data = d.data();
+          const rawOrder = Number(data.order);
+          return {
+            name: String(data.name || "").trim(),
+            order: Number.isFinite(rawOrder) ? rawOrder : index,
+          };
+        })
+        .filter((c) => c.name.length > 0)
+        .sort((a, b) => a.order - b.order)
+        .map((c) => c.name);
+      setFirestoreCategories(ordered);
     });
     return () => unsub();
   }, []);
@@ -139,18 +147,8 @@ export default function HomePage() {
       firestoreCategories.length > 0
         ? firestoreCategories
         : DEFAULT_CATEGORIES;
-    const existingProductCats = products
-      .map((p) => String(p.category || "").trim())
-      .filter((c) => c.length > 0);
-
-    const merged: string[] = [];
-    for (const cat of [...base, ...existingProductCats]) {
-      if (!merged.some((m) => m.toLowerCase() === cat.toLowerCase())) {
-        merged.push(cat);
-      }
-    }
-    return ["Semua", ...merged];
-  }, [firestoreCategories, products]);
+    return ["Semua", ...base];
+  }, [firestoreCategories]);
 
   useEffect(() => {
     if (
@@ -195,10 +193,7 @@ export default function HomePage() {
   useEffect(() => {
     const loadStoreData = async () => {
       try {
-        const bannerQuery = query(
-          collection(db, "banners"),
-          orderBy("createdAt", "desc")
-        );
+        const bannerQuery = query(collection(db, "banners"));
         const bannerSnap = await getDocs(bannerQuery);
         const validBanners: BannerSlide[] = bannerSnap.docs
           .map((d) => {
@@ -212,8 +207,10 @@ export default function HomePage() {
               imageUrl: String(data.imageUrl || ""),
               expiresAt: String(data.expiresAt || ""),
               active: data.active !== false,
+              createdAt: Number(data.createdAt || 0),
             };
           })
+          .sort((a, b) => b.createdAt - a.createdAt)
           .filter((b) => b.active && !isBannerExpired(b.expiresAt));
 
         if (validBanners.length > 0) {
