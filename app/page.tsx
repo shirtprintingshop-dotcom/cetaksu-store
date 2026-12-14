@@ -276,7 +276,7 @@ export default function HomePage() {
   return (
     <div
       style={{
-        background: "linear-gradient(180deg, #3C4D3E 0%, #344336 52%, #242E25 100%)",
+        background: "linear-gradient(180deg, #3C4D3E 0%, #2B382D 55%, #131D17 100%)",
         minHeight: "100vh",
         color: "#FFFFFF",
       }}
@@ -284,11 +284,11 @@ export default function HomePage() {
       <style>{`
         :root {
           --bal-green: #3C4D3E;
-          --bal-green-deep: #2C392E;
+          --bal-green-deep: #2B382D;
           --bal-black: #111312;
           --bal-white: #FFFFFF;
         }
-        /* ZON HITAM (~35%): Header & Bar Navigasi */
+        /* ZON HITAM (~35%): Header, Bar Navigasi & Info Strip */
         .bal-header {
           position: sticky;
           top: 0;
@@ -331,7 +331,7 @@ export default function HomePage() {
         .bal-btn-green {
           background: #3C4D3E;
           color: #FFFFFF;
-          border: 1px solid #556B58;
+          border: 1px solid #5F7A63;
           border-radius: 999px;
           font-weight: 800;
           cursor: pointer;
@@ -342,7 +342,7 @@ export default function HomePage() {
           transition: background 0.15s ease, transform 0.1s ease;
         }
         .bal-btn-green:hover:not(:disabled) {
-          background: #2C392E;
+          background: #2B382D;
         }
         .bal-btn-green:disabled {
           opacity: 0.6;
@@ -370,7 +370,7 @@ export default function HomePage() {
           border: 1px solid #262C28;
           border-radius: 18px;
           padding: 16px 18px;
-          box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+          box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
         }
         .bal-cat-pill {
           background: #1B1F1D;
@@ -401,12 +401,12 @@ export default function HomePage() {
           border-radius: 18px;
           overflow: hidden;
           cursor: pointer;
-          box-shadow: 0 10px 24px rgba(17, 19, 18, 0.25);
+          box-shadow: 0 10px 24px rgba(17, 19, 18, 0.28);
           transition: transform 0.15s ease, box-shadow 0.15s ease;
         }
         .bal-card:hover {
           transform: translateY(-3px);
-          box-shadow: 0 16px 30px rgba(17, 19, 18, 0.35);
+          box-shadow: 0 16px 30px rgba(17, 19, 18, 0.38);
         }
         .bal-size-chip {
           padding: 8px 14px;
@@ -443,6 +443,19 @@ export default function HomePage() {
           background: #111312;
           color: #FFFFFF;
           border-color: #3C4D3E;
+        }
+        .bal-store-strip {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+          gap: 12px;
+          margin-top: 16px;
+        }
+        .bal-store-box {
+          background: #111312;
+          border: 1px solid #2A342D;
+          border-left: 4px solid #3C4D3E;
+          border-radius: 14px;
+          padding: 12px 14px;
         }
       `}</style>
 
@@ -488,7 +501,7 @@ export default function HomePage() {
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "24px",
+              gap: "22px",
               flexWrap: "nowrap",
             }}
           >
@@ -497,6 +510,9 @@ export default function HomePage() {
             </a>
             <a href="#katalog" className="bal-nav-link" style={{ whiteSpace: "nowrap" }}>
               Katalog
+            </a>
+            <a href="#info-kedai" className="bal-nav-link" style={{ whiteSpace: "nowrap" }}>
+              Info Kedai
             </a>
             <button
               type="button"
@@ -633,12 +649,12 @@ export default function HomePage() {
           className="cetaksu-hero"
           style={{
             backgroundImage: activeBanner.imageUrl
-              ? `linear-gradient(125deg, rgba(17,19,18,0.92) 0%, rgba(60,77,62,0.82) 100%), url("${activeBanner.imageUrl}")`
-              : "linear-gradient(130deg, #111312 0%, #191E1B 52%, #3C4D3E 100%)",
+              ? `linear-gradient(125deg, rgba(17,19,18,0.92) 0%, rgba(60,77,62,0.84) 100%), url("${activeBanner.imageUrl}")`
+              : "linear-gradient(130deg, #111312 0%, #19221C 50%, #3C4D3E 100%)",
             backgroundSize: "cover",
             backgroundPosition: "center",
             border: "1px solid rgba(255, 255, 255, 0.16)",
-            boxShadow: "0 18px 36px rgba(0, 0, 0, 0.28)",
+            boxShadow: "0 18px 36px rgba(0, 0, 0, 0.3)",
           }}
         >
           <div className="cetaksu-hero-content">
@@ -692,6 +708,45 @@ export default function HomePage() {
               ))}
             </div>
           )}
+        </section>
+
+        {/* STRIP INFO SELARI DENGAN MENU ADMIN (PRODUKSI, PROMOSI & AMBIL DI KEDAI) */}
+        <section id="info-kedai" className="bal-store-strip">
+          <div className="bal-store-box">
+            <p style={{ margin: 0, fontSize: "10px", fontWeight: 800, letterSpacing: "0.08em", color: "#9DB0A2" }}>
+              PRODUKSI & CETAK
+            </p>
+            <p style={{ margin: "4px 0 0", fontSize: "13px", fontWeight: 800, color: "#FFFFFF" }}>
+              Cetakan Baju & Tempahan Custom
+            </p>
+            <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#C5D4C9" }}>
+              Pilihan saiz XS – 3XL mengikut produk
+            </p>
+          </div>
+
+          <div className="bal-store-box">
+            <p style={{ margin: 0, fontSize: "10px", fontWeight: 800, letterSpacing: "0.08em", color: "#9DB0A2" }}>
+              IKLAN & PROMOSI AKTIF
+            </p>
+            <p style={{ margin: "4px 0 0", fontSize: "13px", fontWeight: 800, color: "#FFFFFF" }}>
+              {banners.length} Banner Sedang Dipaparkan
+            </p>
+            <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#C5D4C9" }}>
+              Dikawal terus dari Dashboard Admin
+            </p>
+          </div>
+
+          <div className="bal-store-box">
+            <p style={{ margin: 0, fontSize: "10px", fontWeight: 800, letterSpacing: "0.08em", color: "#9DB0A2" }}>
+              TETAPAN KEDAI & PERTANYAAN
+            </p>
+            <p style={{ margin: "4px 0 0", fontSize: "13px", fontWeight: 800, color: "#FFFFFF" }}>
+              Ambil di Kedai Sahaja
+            </p>
+            <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#C5D4C9" }}>
+              Hubungi / WhatsApp: <strong>+60194138287</strong>
+            </p>
+          </div>
         </section>
 
         {/* BAR KATEGORI HITAM (#111312) DENGAN PIL PUTIH AKTIF */}
