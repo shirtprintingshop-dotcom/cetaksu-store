@@ -274,15 +274,25 @@ export default function HomePage() {
   const activeBanner = banners[slideIndex] || banners[0];
 
   return (
-    <div style={{ background: "#F5F8F6", minHeight: "100vh", color: "#141E18" }}>
+    <div style={{ background: "#F7F9F8", minHeight: "100vh", color: "#111312" }}>
       <style>{`
         :root {
-          --brand-green: #3C4D3E;
-          --brand-green-dark: #2B382D;
-          --brand-green-soft: #EBF0EC;
-          --brand-border: #D3DDD5;
+          --tri-green: #3C4D3E;
+          --tri-green-dark: #2C392E;
+          --tri-black: #111312;
+          --tri-white: #FFFFFF;
+          --tri-surface: #F7F9F8;
+          --tri-border: #DCE3DE;
         }
-        .store-primary-btn {
+        .tri-header {
+          position: sticky;
+          top: 0;
+          z-index: 30;
+          background: rgba(255, 255, 255, 0.94);
+          backdrop-filter: blur(10px);
+          border-bottom: 1px solid var(--tri-border);
+        }
+        .tri-btn-green {
           background: #3C4D3E;
           color: #FFFFFF;
           border: 1px solid #3C4D3E;
@@ -293,19 +303,35 @@ export default function HomePage() {
           align-items: center;
           justify-content: center;
           gap: 8px;
-          transition: background 0.15s ease;
+          transition: background 0.15s ease, transform 0.1s ease;
         }
-        .store-primary-btn:hover:not(:disabled) {
-          background: #2B382D;
+        .tri-btn-green:hover:not(:disabled) {
+          background: #2C392E;
         }
-        .store-primary-btn:disabled {
+        .tri-btn-green:disabled {
           opacity: 0.6;
           cursor: not-allowed;
         }
-        .store-cat-pill {
+        .tri-btn-black {
+          background: #111312;
+          color: #FFFFFF;
+          border: 1px solid #111312;
+          border-radius: 999px;
+          font-weight: 800;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          transition: background 0.15s ease;
+        }
+        .tri-btn-black:hover {
+          background: #232725;
+        }
+        .tri-cat-pill {
           background: #FFFFFF;
-          color: #263329;
-          border: 1px solid #D3DDD5;
+          color: #111312;
+          border: 1px solid #D5DDD7;
           border-radius: 999px;
           padding: 8px 16px;
           font-size: 13px;
@@ -313,46 +339,51 @@ export default function HomePage() {
           cursor: pointer;
           transition: all 0.15s ease;
         }
-        .store-cat-pill:hover {
-          border-color: #3C4D3E;
-          background: #EBF0EC;
+        .tri-cat-pill:hover {
+          border-color: #111312;
+          background: #EFF3F0;
         }
-        .store-cat-pill.is-active {
+        .tri-cat-pill.is-active {
           background: #3C4D3E;
           color: #FFFFFF;
           border-color: #3C4D3E;
+          box-shadow: 0 4px 12px rgba(60, 77, 62, 0.22);
         }
-        .store-product-card {
+        .tri-card {
           background: #FFFFFF;
-          border: 1px solid #D3DDD5;
+          border: 1px solid #DCE3DE;
           border-radius: 16px;
           overflow: hidden;
           cursor: pointer;
           transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
         }
-        .store-product-card:hover {
+        .tri-card:hover {
           transform: translateY(-2px);
           border-color: #3C4D3E;
-          box-shadow: 0 10px 24px rgba(60, 77, 62, 0.12);
+          box-shadow: 0 12px 24px rgba(17, 19, 18, 0.08);
         }
-        .store-size-chip {
+        .tri-size-chip {
           padding: 8px 14px;
           border-radius: 10px;
-          border: 1px solid #C6D2C8;
+          border: 1px solid #CFD8D2;
           background: #FFFFFF;
-          color: #1F2B23;
+          color: #111312;
           font-size: 13px;
           font-weight: 800;
           cursor: pointer;
+          transition: all 0.12s ease;
         }
-        .store-size-chip.is-active {
+        .tri-size-chip:hover {
+          border-color: #111312;
+        }
+        .tri-size-chip.is-active {
           background: #3C4D3E;
           color: #FFFFFF;
           border-color: #3C4D3E;
         }
       `}</style>
 
-      <header className="cetaksu-header">
+      <header className="tri-header">
         <div className="cetaksu-header-inner">
           <button
             type="button"
@@ -396,10 +427,10 @@ export default function HomePage() {
               flexWrap: "nowrap",
             }}
           >
-            <a href="#kategori" className="cetaksu-nav-link" style={{ whiteSpace: "nowrap" }}>
+            <a href="#kategori" className="cetaksu-nav-link" style={{ color: "#111312", whiteSpace: "nowrap" }}>
               Kategori
             </a>
-            <a href="#katalog" className="cetaksu-nav-link" style={{ whiteSpace: "nowrap" }}>
+            <a href="#katalog" className="cetaksu-nav-link" style={{ color: "#111312", whiteSpace: "nowrap" }}>
               Katalog
             </a>
             <button
@@ -413,7 +444,7 @@ export default function HomePage() {
                 }
               }}
               className="cetaksu-nav-link"
-              style={{ whiteSpace: "nowrap" }}
+              style={{ color: "#111312", whiteSpace: "nowrap" }}
             >
               Tempahan
             </button>
@@ -425,6 +456,7 @@ export default function HomePage() {
               onClick={() => setShowSearch((prev) => !prev)}
               aria-label="Cari Produk"
               className="btn-icon-modern"
+              style={{ borderColor: "#CFD8D2", color: "#111312" }}
             >
               <Search size={16} />
             </button>
@@ -433,15 +465,15 @@ export default function HomePage() {
               type="button"
               onClick={() => setCartOpen(true)}
               aria-label="Buka Troli"
-              className="store-primary-btn"
+              className="tri-btn-green"
               style={{ padding: "8px 14px", fontSize: "13px" }}
             >
               <ShoppingCart size={15} />
               <span>Troli</span>
               <span
                 style={{
-                  background: "#FFFFFF",
-                  color: "#3C4D3E",
+                  background: "#111312",
+                  color: "#FFFFFF",
                   borderRadius: "999px",
                   padding: "1px 7px",
                   fontSize: "11px",
@@ -455,8 +487,8 @@ export default function HomePage() {
         </div>
 
         {showSearch && (
-          <div className="cetaksu-search-bar">
-            <div className="cetaksu-search-box">
+          <div className="cetaksu-search-bar" style={{ borderTopColor: "#DCE3DE" }}>
+            <div className="cetaksu-search-box" style={{ borderColor: "#CFD8D2", background: "#FFFFFF" }}>
               <Search size={15} />
               <input
                 type="text"
@@ -491,24 +523,24 @@ export default function HomePage() {
           >
             {checkoutNotice.type === "success" ? (
               <>
-                <p style={{ margin: 0, fontSize: "16px", fontWeight: 900, color: "#2B382D" }}>
+                <p style={{ margin: 0, fontSize: "16px", fontWeight: 900, color: "#3C4D3E" }}>
                   Pembayaran Berjaya Diterima
                 </p>
-                <p style={{ margin: "6px 0 0", fontSize: "13px", color: "#4A5A4E" }}>
+                <p style={{ margin: "6px 0 0", fontSize: "13px", color: "#2D332F" }}>
                   Resit pembayaran akan dihantar ke e-mel pelanggan yang dimasukkan semasa checkout. Tempahan hanya untuk ambil di kedai — hubungi <strong>+60194138287</strong> jika ada pertanyaan.
                 </p>
                 {checkoutNotice.sessionId && (
-                  <p style={{ margin: "6px 0 0", fontSize: "11px", color: "#6E7E73" }}>
+                  <p style={{ margin: "6px 0 0", fontSize: "11px", color: "#67726B" }}>
                     Rujukan Sesi: {checkoutNotice.sessionId}
                   </p>
                 )}
               </>
             ) : (
               <>
-                <p style={{ margin: 0, fontSize: "16px", fontWeight: 900 }}>
+                <p style={{ margin: 0, fontSize: "16px", fontWeight: 900, color: "#111312" }}>
                   Pembayaran Dibatalkan
                 </p>
-                <p style={{ margin: "6px 0 0", fontSize: "13px", color: "#555555" }}>
+                <p style={{ margin: "6px 0 0", fontSize: "13px", color: "#444B46" }}>
                   Tiada caj dikenakan. Anda boleh cuba semula bila-bila masa.
                 </p>
               </>
@@ -524,35 +556,51 @@ export default function HomePage() {
           </div>
         )}
 
+        {/* Banner Hero: Gabungan Hijau #3C4D3E, Hitam & Putih */}
         <section
           className="cetaksu-hero"
           style={{
             backgroundImage: activeBanner.imageUrl
-              ? `linear-gradient(135deg, rgba(43,56,45,0.88) 0%, rgba(60,77,62,0.76) 100%), url("${activeBanner.imageUrl}")`
-              : "linear-gradient(135deg, #2B382D 0%, #3C4D3E 100%)",
+              ? `linear-gradient(125deg, rgba(17,19,18,0.88) 0%, rgba(60,77,62,0.82) 100%), url("${activeBanner.imageUrl}")`
+              : "linear-gradient(125deg, #111312 0%, #243026 48%, #3C4D3E 100%)",
             backgroundSize: "cover",
             backgroundPosition: "center",
+            border: "1px solid #2A352C",
           }}
         >
           <div className="cetaksu-hero-content">
             <span
               className="cetaksu-hero-tag"
               style={{
-                background: "rgba(255, 255, 255, 0.14)",
-                border: "1px solid rgba(255, 255, 255, 0.28)",
+                background: "#3C4D3E",
+                border: "1px solid rgba(255, 255, 255, 0.24)",
                 color: "#FFFFFF",
               }}
             >
               {activeBanner.tag}
             </span>
-            <h1 className="cetaksu-hero-title">{activeBanner.title}</h1>
-            <p className="cetaksu-hero-sub">{activeBanner.subtitle}</p>
+            <h1 className="cetaksu-hero-title" style={{ color: "#FFFFFF" }}>
+              {activeBanner.title}
+            </h1>
+            <p className="cetaksu-hero-sub" style={{ color: "#E4EAE5" }}>
+              {activeBanner.subtitle}
+            </p>
 
             <div className="cetaksu-hero-actions">
               <a
                 href="#katalog"
-                className="btn-pill-white"
-                style={{ color: "#2B382D" }}
+                style={{
+                  background: "#FFFFFF",
+                  color: "#111312",
+                  borderRadius: "999px",
+                  padding: "11px 20px",
+                  fontSize: "13px",
+                  fontWeight: 800,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  textDecoration: "none",
+                }}
               >
                 <span>{activeBanner.ctaText}</span>
                 <ArrowRight size={15} />
@@ -560,7 +608,16 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setSelectedCategory("Roundneck SS")}
-                className="btn-pill-light"
+                style={{
+                  background: "rgba(17, 19, 18, 0.55)",
+                  color: "#FFFFFF",
+                  border: "1px solid rgba(255, 255, 255, 0.32)",
+                  borderRadius: "999px",
+                  padding: "11px 18px",
+                  fontSize: "13px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
               >
                 Roundneck SS
               </button>
@@ -582,9 +639,13 @@ export default function HomePage() {
           )}
         </section>
 
+        {/* Kategori */}
         <section id="kategori" className="cetaksu-section">
           <div className="cetaksu-section-head">
-            <span className="cetaksu-section-label" style={{ color: "#3C4D3E" }}>
+            <span
+              className="cetaksu-section-label"
+              style={{ color: "#111312", borderLeft: "3px solid #3C4D3E", paddingLeft: "8px" }}
+            >
               Kategori
             </span>
             {selectedCategory !== "Semua" && (
@@ -604,7 +665,7 @@ export default function HomePage() {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`store-cat-pill ${selectedCategory === cat ? "is-active" : ""}`}
+                className={`tri-cat-pill ${selectedCategory === cat ? "is-active" : ""}`}
               >
                 {cat}
               </button>
@@ -612,12 +673,23 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* Katalog Produk */}
         <section id="katalog" className="cetaksu-section">
           <div className="cetaksu-section-head">
-            <h2 className="cetaksu-section-title">
+            <h2 className="cetaksu-section-title" style={{ color: "#111312" }}>
               {selectedCategory === "Semua" ? "Semua Produk" : selectedCategory}
             </h2>
-            <span style={{ fontSize: "12px", fontWeight: 700, color: "#4A5A4E" }}>
+            <span
+              style={{
+                background: "#FFFFFF",
+                border: "1px solid #DCE3DE",
+                color: "#111312",
+                padding: "4px 12px",
+                borderRadius: "999px",
+                fontSize: "12px",
+                fontWeight: 800,
+              }}
+            >
               {filteredProducts.length} item
             </span>
           </div>
@@ -627,17 +699,25 @@ export default function HomePage() {
               {[1, 2, 3, 4].map((n) => (
                 <div
                   key={n}
-                  className="store-product-card"
-                  style={{ height: "280px", background: "#EBF0EC" }}
+                  className="tri-card"
+                  style={{ height: "280px", background: "#ECEFEA" }}
                 />
               ))}
             </div>
           ) : filteredProducts.length === 0 ? (
-            <div className="admin-box" style={{ marginTop: "20px", textAlign: "center", background: "#FFFFFF" }}>
-              <p style={{ margin: 0, fontWeight: 800 }}>
+            <div
+              className="admin-box"
+              style={{
+                marginTop: "20px",
+                textAlign: "center",
+                background: "#FFFFFF",
+                borderColor: "#DCE3DE",
+              }}
+            >
+              <p style={{ margin: 0, fontWeight: 800, color: "#111312" }}>
                 Tiada produk dalam kategori ini buat masa ini.
               </p>
-              <p style={{ margin: "6px 0 0", fontSize: "12px", color: "#555555" }}>
+              <p style={{ margin: "6px 0 0", fontSize: "12px", color: "#525C55" }}>
                 Sila pilih kategori lain atau hubungi <strong>+60194138287</strong> untuk pertanyaan.
               </p>
             </div>
@@ -652,21 +732,22 @@ export default function HomePage() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") openProductModal(product);
                   }}
-                  className="store-product-card"
+                  className="tri-card"
                 >
-                  <div className="cetaksu-thumb">
+                  <div className="cetaksu-thumb" style={{ background: "#F0F3F1" }}>
                     {product.imageUrl ? (
                       <img src={product.imageUrl} alt={product.name} />
                     ) : (
-                      <span style={{ fontSize: "12px", fontWeight: 700, color: "#6E7E73" }}>
+                      <span style={{ fontSize: "12px", fontWeight: 700, color: "#67726B" }}>
                         Tiada Gambar
                       </span>
                     )}
                     <span
                       className="cetaksu-badge"
                       style={{
-                        background: "#3C4D3E",
+                        background: "#111312",
                         color: "#FFFFFF",
+                        border: "1px solid #3C4D3E",
                       }}
                     >
                       {product.category}
@@ -674,18 +755,19 @@ export default function HomePage() {
                   </div>
 
                   <div className="cetaksu-card-body">
-                    <p className="cetaksu-card-title">{product.name}</p>
+                    <p className="cetaksu-card-title" style={{ color: "#111312" }}>
+                      {product.name}
+                    </p>
                     <div className="cetaksu-card-foot">
-                      <span className="cetaksu-price" style={{ color: "#2B382D" }}>
+                      <span className="cetaksu-price" style={{ color: "#3C4D3E" }}>
                         RM {product.price.toFixed(2)}
                       </span>
                       <span
                         style={{
-                          background: "#EBF0EC",
-                          color: "#2B382D",
-                          border: "1px solid #B8C7BC",
+                          background: "#3C4D3E",
+                          color: "#FFFFFF",
                           borderRadius: "999px",
-                          padding: "5px 12px",
+                          padding: "5px 13px",
                           fontSize: "12px",
                           fontWeight: 800,
                         }}
@@ -701,9 +783,10 @@ export default function HomePage() {
         </section>
       </main>
 
+      {/* Modal Produk */}
       {activeProduct && (
         <div className="cetaksu-backdrop">
-          <div className="cetaksu-modal">
+          <div className="cetaksu-modal" style={{ background: "#FFFFFF", border: "1px solid #111312" }}>
             <button
               type="button"
               onClick={() => setActiveProduct(null)}
@@ -724,16 +807,16 @@ export default function HomePage() {
             >
               {activeProduct.category}
             </span>
-            <h2 style={{ margin: "10px 0 0", fontSize: "26px", fontWeight: 900 }}>
+            <h2 style={{ margin: "10px 0 0", fontSize: "26px", fontWeight: 900, color: "#111312" }}>
               {activeProduct.name}
             </h2>
 
             <div className="cetaksu-modal-grid">
-              <div className="cetaksu-modal-img-wrap">
+              <div className="cetaksu-modal-img-wrap" style={{ background: "#F7F9F8", borderColor: "#DCE3DE" }}>
                 {activeProduct.imageUrl ? (
                   <img src={activeProduct.imageUrl} alt={activeProduct.name} />
                 ) : (
-                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#6E7E73" }}>
+                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#67726B" }}>
                     Tiada Gambar Produk
                   </span>
                 )}
@@ -741,14 +824,14 @@ export default function HomePage() {
 
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "18px" }}>
                 <div>
-                  <p style={{ margin: 0, fontSize: "22px", fontWeight: 900, color: "#2B382D" }}>
+                  <p style={{ margin: 0, fontSize: "22px", fontWeight: 900, color: "#3C4D3E" }}>
                     RM {activeProduct.price.toFixed(2)}
                   </p>
-                  <p style={{ margin: "10px 0 18px", fontSize: "14px", lineHeight: 1.6, color: "#4A5A4E" }}>
+                  <p style={{ margin: "10px 0 18px", fontSize: "14px", lineHeight: 1.6, color: "#3A423C" }}>
                     {activeProduct.description}
                   </p>
 
-                  <label style={{ display: "block", fontSize: "12px", fontWeight: 800, textTransform: "uppercase" }}>
+                  <label style={{ display: "block", fontSize: "12px", fontWeight: 800, textTransform: "uppercase", color: "#111312" }}>
                     Pilih Saiz
                   </label>
                   <div className="cetaksu-size-row">
@@ -757,7 +840,7 @@ export default function HomePage() {
                         key={sz}
                         type="button"
                         onClick={() => setSelectedSize(sz)}
-                        className={`store-size-chip ${selectedSize === sz ? "is-active" : ""}`}
+                        className={`tri-size-chip ${selectedSize === sz ? "is-active" : ""}`}
                       >
                         {sz}
                       </button>
@@ -765,26 +848,26 @@ export default function HomePage() {
                   </div>
 
                   <div style={{ marginTop: "18px", display: "flex", alignItems: "center", gap: "14px" }}>
-                    <span style={{ fontSize: "12px", fontWeight: 800, textTransform: "uppercase" }}>
+                    <span style={{ fontSize: "12px", fontWeight: 800, textTransform: "uppercase", color: "#111312" }}>
                       Kuantiti
                     </span>
-                    <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid #C6D2C8", borderRadius: "10px" }}>
+                    <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid #CFD8D2", borderRadius: "10px", background: "#FFFFFF" }}>
                       <button
                         type="button"
                         onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                         className="btn-icon-modern"
-                        style={{ border: "none", width: "34px", height: "34px" }}
+                        style={{ border: "none", width: "34px", height: "34px", color: "#111312" }}
                       >
                         <Minus size={14} />
                       </button>
-                      <span style={{ padding: "0 14px", fontSize: "14px", fontWeight: 800 }}>
+                      <span style={{ padding: "0 14px", fontSize: "14px", fontWeight: 900, color: "#111312" }}>
                         {quantity}
                       </span>
                       <button
                         type="button"
                         onClick={() => setQuantity((q) => q + 1)}
                         className="btn-icon-modern"
-                        style={{ border: "none", width: "34px", height: "34px" }}
+                        style={{ border: "none", width: "34px", height: "34px", color: "#111312" }}
                       >
                         <Plus size={14} />
                       </button>
@@ -792,7 +875,7 @@ export default function HomePage() {
                   </div>
 
                   <div style={{ marginTop: "18px" }}>
-                    <label style={{ display: "block", fontSize: "12px", fontWeight: 800, textTransform: "uppercase" }}>
+                    <label style={{ display: "block", fontSize: "12px", fontWeight: 800, textTransform: "uppercase", color: "#111312" }}>
                       Catatan Tempahan (Pilihan)
                     </label>
                     <input
@@ -801,7 +884,7 @@ export default function HomePage() {
                       onChange={(e) => setOrderNote(e.target.value)}
                       placeholder="Contoh: Nama cetakan atau catatan tambahan"
                       className="cetaksu-input"
-                      style={{ marginTop: "8px" }}
+                      style={{ marginTop: "8px", borderColor: "#CFD8D2" }}
                     />
                   </div>
                 </div>
@@ -809,7 +892,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  className="store-primary-btn"
+                  className="tri-btn-green"
                   style={{ padding: "14px 20px", fontSize: "14px" }}
                 >
                   Tambah ke Troli — RM {(activeProduct.price * quantity).toFixed(2)}
@@ -820,21 +903,25 @@ export default function HomePage() {
         </div>
       )}
 
+      {/* Drawer Troli */}
       {cartOpen && !checkoutOpen && (
         <div className="cetaksu-drawer-backdrop">
-          <div className="cetaksu-drawer">
+          <div className="cetaksu-drawer" style={{ background: "#FFFFFF", borderLeft: "2px solid #111312" }}>
             <div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: "14px", borderBottom: "1px solid #D3DDD5" }}>
-                <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 900, color: "#2B382D" }}>
-                  Troli Tempahan
-                </h2>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: "14px", borderBottom: "1px solid #DCE3DE" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span style={{ width: "10px", height: "10px", borderRadius: "999px", background: "#3C4D3E" }} />
+                  <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 900, color: "#111312" }}>
+                    Troli Tempahan
+                  </h2>
+                </div>
                 <button type="button" onClick={() => setCartOpen(false)} className="cetaksu-close-btn" style={{ position: "static" }}>
                   <X size={16} />
                 </button>
               </div>
 
               {cart.length === 0 ? (
-                <p style={{ marginTop: "36px", textAlign: "center", fontSize: "14px", color: "#55665A" }}>
+                <p style={{ marginTop: "36px", textAlign: "center", fontSize: "14px", color: "#525C55" }}>
                   Troli masih kosong. Pilih baju untuk mula menempah.
                 </p>
               ) : (
@@ -842,16 +929,18 @@ export default function HomePage() {
                   {cart.map((item, idx) => (
                     <div
                       key={`${item.product.id}-${idx}`}
-                      style={{ border: "1px solid #D3DDD5", background: "#F5F8F6", borderRadius: "16px", padding: "14px" }}
+                      style={{ border: "1px solid #DCE3DE", background: "#F7F9F8", borderRadius: "16px", padding: "14px" }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>
                         <div>
-                          <p style={{ margin: 0, fontWeight: 800, fontSize: "14px" }}>{item.product.name}</p>
-                          <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#55665A" }}>
+                          <p style={{ margin: 0, fontWeight: 800, fontSize: "14px", color: "#111312" }}>
+                            {item.product.name}
+                          </p>
+                          <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#525C55" }}>
                             {item.product.category} • Saiz {item.size}
                           </p>
                           {item.note && (
-                            <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#2B382D" }}>
+                            <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#3C4D3E", fontWeight: 700 }}>
                               Catatan: {item.note}
                             </p>
                           )}
@@ -860,23 +949,25 @@ export default function HomePage() {
                           type="button"
                           onClick={() => removeCartItem(idx)}
                           className="btn-icon-modern"
-                          style={{ width: "32px", height: "32px" }}
+                          style={{ width: "32px", height: "32px", borderColor: "#CFD8D2" }}
                         >
                           <Trash2 size={14} />
                         </button>
                       </div>
 
                       <div style={{ marginTop: "12px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                        <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid #C6D2C8", borderRadius: "8px", background: "#FFFFFF" }}>
-                          <button type="button" onClick={() => updateCartQty(idx, -1)} style={{ border: "none", background: "transparent", padding: "5px 8px", cursor: "pointer" }}>
+                        <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid #CFD8D2", borderRadius: "8px", background: "#FFFFFF" }}>
+                          <button type="button" onClick={() => updateCartQty(idx, -1)} style={{ border: "none", background: "transparent", padding: "5px 8px", cursor: "pointer", color: "#111312" }}>
                             <Minus size={12} />
                           </button>
-                          <span style={{ padding: "0 8px", fontSize: "12px", fontWeight: 800 }}>{item.quantity}</span>
-                          <button type="button" onClick={() => updateCartQty(idx, 1)} style={{ border: "none", background: "transparent", padding: "5px 8px", cursor: "pointer" }}>
+                          <span style={{ padding: "0 8px", fontSize: "12px", fontWeight: 800, color: "#111312" }}>
+                            {item.quantity}
+                          </span>
+                          <button type="button" onClick={() => updateCartQty(idx, 1)} style={{ border: "none", background: "transparent", padding: "5px 8px", cursor: "pointer", color: "#111312" }}>
                             <Plus size={12} />
                           </button>
                         </div>
-                        <span style={{ fontSize: "14px", fontWeight: 900, color: "#2B382D" }}>
+                        <span style={{ fontSize: "14px", fontWeight: 900, color: "#3C4D3E" }}>
                           RM {(item.product.price * item.quantity).toFixed(2)}
                         </span>
                       </div>
@@ -887,8 +978,8 @@ export default function HomePage() {
             </div>
 
             {cart.length > 0 && (
-              <div style={{ borderTop: "1px solid #D3DDD5", paddingTop: "16px", marginTop: "20px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "16px", fontWeight: 900, marginBottom: "14px" }}>
+              <div style={{ borderTop: "1px solid #DCE3DE", paddingTop: "16px", marginTop: "20px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "16px", fontWeight: 900, marginBottom: "14px", color: "#111312" }}>
                   <span>Jumlah</span>
                   <span>RM {totalAmount.toFixed(2)}</span>
                 </div>
@@ -899,7 +990,7 @@ export default function HomePage() {
                     setCheckoutError("");
                     setCheckoutOpen(true);
                   }}
-                  className="store-primary-btn"
+                  className="tri-btn-green"
                   style={{ width: "100%", padding: "14px 20px", fontSize: "14px" }}
                 >
                   Teruskan ke Pembayaran
@@ -910,33 +1001,34 @@ export default function HomePage() {
         </div>
       )}
 
+      {/* Modal Checkout */}
       {checkoutOpen && (
         <div className="cetaksu-backdrop">
-          <div className="cetaksu-modal">
+          <div className="cetaksu-modal" style={{ background: "#FFFFFF", border: "1px solid #111312" }}>
             <button type="button" onClick={() => setCheckoutOpen(false)} className="cetaksu-close-btn">
               <X size={16} />
             </button>
 
-            <h2 style={{ margin: 0, fontSize: "24px", fontWeight: 900, color: "#2B382D" }}>
+            <h2 style={{ margin: 0, fontSize: "24px", fontWeight: 900, color: "#111312" }}>
               Semak Tempahan & Bayaran
             </h2>
 
             <form onSubmit={handleCheckoutSubmit} className="cetaksu-modal-grid">
-              <div className="admin-box" style={{ background: "#F5F8F6", borderColor: "#D3DDD5", padding: "20px" }}>
-                <p style={{ margin: "0 0 12px", fontSize: "12px", fontWeight: 800, textTransform: "uppercase", color: "#4A5A4E" }}>
+              <div className="admin-box" style={{ background: "#F7F9F8", borderColor: "#DCE3DE", padding: "20px" }}>
+                <p style={{ margin: "0 0 12px", fontSize: "12px", fontWeight: 800, textTransform: "uppercase", color: "#3C4D3E" }}>
                   Ringkasan Tempahan
                 </p>
                 {cart.map((item, i) => (
-                  <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", marginBottom: "8px" }}>
+                  <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", marginBottom: "8px", color: "#111312" }}>
                     <span>
                       {item.product.name} ({item.size}) x{item.quantity}
                     </span>
                     <strong>RM {(item.product.price * item.quantity).toFixed(2)}</strong>
                   </div>
                 ))}
-                <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid #C6D2C8", paddingTop: "10px", marginTop: "10px", fontSize: "16px", fontWeight: 900, color: "#2B382D" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid #CFD8D2", paddingTop: "10px", marginTop: "10px", fontSize: "16px", fontWeight: 900, color: "#111312" }}>
                   <span>Jumlah Bayaran</span>
-                  <span>RM {totalAmount.toFixed(2)}</span>
+                  <span style={{ color: "#3C4D3E" }}>RM {totalAmount.toFixed(2)}</span>
                 </div>
 
                 <div style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -947,6 +1039,7 @@ export default function HomePage() {
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="Nama penuh"
                     className="cetaksu-input"
+                    style={{ borderColor: "#CFD8D2" }}
                   />
                   <input
                     type="email"
@@ -955,6 +1048,7 @@ export default function HomePage() {
                     onChange={(e) => setCustomerEmail(e.target.value)}
                     placeholder="E-mel (untuk hantar resit tempahan)"
                     className="cetaksu-input"
+                    style={{ borderColor: "#CFD8D2" }}
                   />
                   <input
                     type="tel"
@@ -963,10 +1057,12 @@ export default function HomePage() {
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="No. telefon / WhatsApp"
                     className="cetaksu-input"
+                    style={{ borderColor: "#CFD8D2" }}
                   />
                   <div
                     style={{
-                      border: "1px solid #C6D2C8",
+                      border: "1px solid #CFD8D2",
+                      borderLeft: "4px solid #3C4D3E",
                       borderRadius: "12px",
                       padding: "10px 12px",
                       background: "#FFFFFF",
@@ -974,8 +1070,8 @@ export default function HomePage() {
                       lineHeight: 1.5,
                     }}
                   >
-                    <p style={{ margin: 0, fontWeight: 800, color: "#2B382D" }}>Ambil di Kedai Sahaja</p>
-                    <p style={{ margin: "2px 0 0", color: "#4A5A4E" }}>
+                    <p style={{ margin: 0, fontWeight: 800, color: "#111312" }}>Ambil di Kedai Sahaja</p>
+                    <p style={{ margin: "2px 0 0", color: "#444B46" }}>
                       Tiada perkhidmatan penghantaran ke rumah. Sila ambil tempahan di kedai; jika ada sebarang pertanyaan, hubungi{" "}
                       <strong>+60194138287</strong>.
                     </p>
@@ -985,7 +1081,7 @@ export default function HomePage() {
 
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "16px" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                  <p style={{ margin: 0, fontSize: "12px", fontWeight: 800, textTransform: "uppercase", color: "#4A5A4E" }}>
+                  <p style={{ margin: 0, fontSize: "12px", fontWeight: 800, textTransform: "uppercase", color: "#111312" }}>
                     Pilih Kaedah Bayaran
                   </p>
                   {(
@@ -1000,7 +1096,7 @@ export default function HomePage() {
                       key={opt.id}
                       type="button"
                       onClick={() => setPaymentMethod(opt.id)}
-                      className={`store-cat-pill ${paymentMethod === opt.id ? "is-active" : ""}`}
+                      className={`tri-cat-pill ${paymentMethod === opt.id ? "is-active" : ""}`}
                       style={{ padding: "14px 18px", fontSize: "14px", borderRadius: "12px" }}
                     >
                       {opt.label}
@@ -1017,7 +1113,7 @@ export default function HomePage() {
                 <button
                   type="submit"
                   disabled={submittingPayment}
-                  className="store-primary-btn"
+                  className="tri-btn-green"
                   style={{ padding: "14px 20px", fontSize: "14px" }}
                 >
                   {submittingPayment
