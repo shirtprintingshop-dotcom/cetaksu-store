@@ -20,9 +20,9 @@ export const metadata: Metadata = {
   description:
     "Sublimation, Merchandise, Sulaman, DTF & Silkscreen — Tempahan & Katalog CETAKSU.",
   icons: {
-    icon: "/logo-cetaksu.png",
-    shortcut: "/logo-cetaksu.png",
-    apple: "/logo-cetaksu.png",
+    icon: "/cetaksu-logo.jpg",
+    shortcut: "/cetaksu-logo.jpg",
+    apple: "/cetaksu-logo.jpg",
   },
 };
 
